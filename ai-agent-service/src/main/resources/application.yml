@@ -12,6 +12,7 @@ spring:
       chat:
         model: ${GROQ_MODEL:openai/gpt-oss-120b}
         temperature: 0.2
+        replay-reasoning-content: false
     mcp:
       client:
         streamable-http:
