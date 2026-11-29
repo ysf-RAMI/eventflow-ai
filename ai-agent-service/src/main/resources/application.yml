@@ -12,6 +12,14 @@ spring:
       chat:
         model: ${GROQ_MODEL:openai/gpt-oss-120b}
         temperature: 0.2
+        replay-reasoning-content: false
+    mcp:
+      client:
+        streamable-http:
+          connections:
+            catalog:
+              url: ${CATALOG_MCP_URL:http://localhost:8081}
+              endpoint: /mcp
   http:
     clients:
       connect-timeout: 2s

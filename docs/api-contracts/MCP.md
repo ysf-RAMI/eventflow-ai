@@ -29,6 +29,10 @@ The endpoint has no authentication until T-050. It exposes the same public data 
 The local Booking implementation currently exposes these tools through Spring AI at
 `POST /mcp`. The `createBooking`, `payBooking`, and confirmation operations remain REST-only.
 
+## AI Agent Service as MCP client
+
+The AI Agent Service (T-062) is the MCP client. It connects to the Catalog server at `http://localhost:8081/mcp` (override with `CATALOG_MCP_URL`) and gives its chat client exactly the two Catalog tools, `searchEvents` and `getEventDetails`. A test checks that no other tool is registered. Connections to Inventory and Booking arrive with T-063; until then the agent has no access to seats or bookings. The tool allowlist for all services is T-066.
+
 ## Prohibited tools
 
 - No `payBooking`, `confirmPayment`, `simulatePayment`, or `refundBooking` tool.
