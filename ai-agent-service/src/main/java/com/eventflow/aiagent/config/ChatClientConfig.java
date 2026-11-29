@@ -1,6 +1,8 @@
 package com.eventflow.aiagent.config;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.tool.ToolCallbackProvider;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,7 +18,12 @@ public class ChatClientConfig {
             """;
 
     @Bean
-    ChatClient chatClient(ChatClient.Builder builder) {
-        return builder.defaultSystem(SYSTEM_PROMPT).build();
+    ChatClient chatClient(ChatClient.Builder builder,  ObjectProvider<ToolCallbackProvider> toolProviders) {
+         builder.defaultSystem(SYSTEM_PROMPT).build();
+        ToolCallbackProvider[] providers = toolProviders.orderedStream().toArray(ToolCallbackProvider[]::new);
+        if (providers.length > 0) {
+            builder.defaultTools(providers);
+        }
+         return builder.build();
     }
 }
