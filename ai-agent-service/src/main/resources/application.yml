@@ -13,6 +13,12 @@ spring:
         model: ${GROQ_MODEL:openai/gpt-oss-120b}
         temperature: 0.2
         replay-reasoning-content: false
+    model:
+      embedding: transformers
+    vectorstore:
+      pgvector:
+        dimensions: 384
+        initialize-schema: false
     mcp:
       client:
         streamable-http:
