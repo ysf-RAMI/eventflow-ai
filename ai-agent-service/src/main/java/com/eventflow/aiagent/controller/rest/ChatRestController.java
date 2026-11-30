@@ -21,6 +21,6 @@ public class ChatRestController {
 
     @PostMapping("/chat")
     public ChatResponse chat(@Valid @RequestBody ChatRequest request) {
-        return new ChatResponse(chatService.chat(request.message()));
+        return chatService.chat(request.message());
     }
 }
