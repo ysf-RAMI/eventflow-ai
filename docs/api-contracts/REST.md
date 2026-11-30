@@ -73,7 +73,7 @@ The payment simulator does not connect to a real provider and does not move mone
 |---|---|---|---|
 | POST | `/api/agent/chat` | Open for now (authentication arrives with T-050) | Send one message and get the assistant's reply |
 
-Request: `{ "message": "text" }`. The message must not be blank and is limited to 2000 characters. Response `200`: `{ "reply": "text" }`. An invalid request returns `400`. If the language model is unavailable, times out or rejects the call, the endpoint returns `503` with an RFC 7807 body. The endpoint keeps no conversation history. It can read published events through Catalog's MCP tools (T-062); it has no access to seats or bookings yet.
+Request: `{ "message": "text" }`. The message must not be blank and is limited to 2000 characters. Response `200`: `{ "reply": "text", "sources": [ { "number": 1, "source": "seat-holds.md", "section": "How long a hold lasts" } ] }`. An invalid request returns `400`. If the language model is unavailable, times out or rejects the call, the endpoint returns `503` with an RFC 7807 body. The endpoint keeps no conversation history. It can read published events through Catalog's MCP tools (T-062); it has no access to seats or bookings yet. Policy questions are answered from indexed policy documents (T-065), and `sources` lists the policy chunks the reply cited; it is empty when the reply cites none.
 
 ## Error handling baseline
 
