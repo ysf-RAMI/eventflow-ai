@@ -11,6 +11,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+// Add these imports:
+import com.eventflow.inventory.dto.AvailabilityResponse;
+import com.eventflow.inventory.dto.SeatResponse;
+import org.springframework.web.bind.annotation.GetMapping;
+import java.util.List;
+import java.util.UUID;
+
 import java.util.UUID;
 
 @RestController
@@ -29,5 +36,16 @@ public class InventoryRestController {
         SeatService.ProvisionResult result = seatService.provision(eventId, request.seats());
         HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
         return ResponseEntity.status(status).body(result.response());
+    }
+
+
+    @GetMapping("/api/events/{eventId}/seats")
+    public List<SeatResponse> listSeats(@PathVariable UUID eventId) {
+        return seatService.listSeats(eventId);
+    }
+
+    @GetMapping("/api/events/{eventId}/availability")
+    public AvailabilityResponse availability(@PathVariable UUID eventId) {
+        return seatService.availability(eventId);
     }
 }
