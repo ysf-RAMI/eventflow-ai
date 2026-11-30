@@ -15,6 +15,6 @@ The agent answers policy questions from indexed documents (T-065). ADR 0005 left
 ## Consequences
 
 - No extra API key or cost, and document text is not sent to an external provider for embedding.
-- The first start downloads the model file and caches it locally, so it needs internet access once.
+- The model file is downloaded from GitHub when the service starts. Spring AI saved it in a temporary folder, so expect the download on each start (about 15 seconds when we measured it). The service and its tests therefore need internet access.
 - Embedding runs on the service's own CPU, which is enough for a few short policy documents.
 - Changing the embedding model later changes the vector size, so the documents must be re-embedded and the `vector_store` table recreated by a new migration.

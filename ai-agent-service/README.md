@@ -1,10 +1,10 @@
 # ai-agent-service
 
-The AI agent for EventFlow AI. It answers customer messages with an LLM (Groq, through Spring AI) and calls the Catalog service's read-only MCP tools (more services will follow), answer policy questions from indexed documents (RAG), and talk to customers through Telegram. It owns only its own database, `ai_db`, and never holds business source-of-truth data. See ADR 0003 and ADR 0005.
+The AI agent for EventFlow AI. It answers customer messages with an LLM (Groq, through Spring AI) and calls the Catalog service's read-only MCP tools (more services will follow), answers policy questions from indexed policy documents (RAG) with citations, and will later talk to customers through Telegram. It owns only its own database, `ai_db`, and never holds business source-of-truth data. See ADR 0003 and ADR 0005.
 
 - Port: `8085`
 - Database: `ai_db` (host port `5436`), PostgreSQL 16 with the pgvector extension
-- Stack: Java 21, Spring Boot 4.1, Spring AI 2.0 (Groq through the OpenAI-compatible client), Flyway
+- Stack: Java 21, Spring Boot 4.1, Spring AI 2.0 (Groq through the OpenAI-compatible client), local ONNX embeddings, pgvector, Flyway
 
 ## Local run
 
@@ -20,6 +20,8 @@ mvn spring-boot:run
 
 The Catalog service must be running on port 8081 (`cd catalog-service && mvn spring-boot:run`), because the agent connects to its MCP server at startup. Startup with Catalog stopped has not been tested.
 
+At startup the service downloads the local embedding model from GitHub, so it needs internet access. The log showed Spring AI saving the model in a temporary folder, so expect the download on each start (about 15 seconds the first time we measured).
+
 Health: http://localhost:8085/actuator/health
 
 ## Chat endpoint
@@ -30,7 +32,7 @@ Health: http://localhost:8085/actuator/health
 { "message": "Say hello in one short sentence." }
 ```
 
-Response `200`: `{ "reply": "..." }`.
+Response `200`: `{ "reply": "...", "sources": [ { "number": 1, "source": "seat-holds.md", "section": "How long a hold lasts" } ] }`. `sources` lists the policy chunks the reply cited as `[1]`, `[2]`; it is empty when the reply cites none, for example for an events question.
 
 | Case | Response |
 |---|---|
@@ -38,6 +40,15 @@ Response `200`: `{ "reply": "..." }`.
 | The language model is unavailable, times out or rejects the call | `503` with an RFC 7807 body |
 
 The endpoint keeps no conversation history and has no authentication yet (T-050). Since T-062 the model can look up published events through Catalog's MCP tools `searchEvents` and `getEventDetails`; it has no access to seats or bookings yet and cannot book or pay. The system prompt includes today's date and tells the model not to invent events. Architecture: REST controller, `AgentChatService`, Spring AI `ChatClient` with the MCP tool callbacks.
+
+## Policy documents (RAG)
+
+The agent answers policy questions from the markdown files in `src/main/resources/policies/` (seat holds, payment and confirmation, cancellations and refunds). Their content follows the SRS and ADR 0003; edit them when the team changes a rule.
+
+- At startup `PolicyDocumentIngestor` splits each file into one chunk per `##` section, embeds the chunks locally (ONNX `all-MiniLM-L6-v2`, 384 dimensions, ADR 0006) and stores them in the `vector_store` table (Flyway `V2`). It clears the table first, so restarts do not duplicate chunks. If ingestion fails, the error is logged and the service still starts.
+- For each chat message the service searches the chunks, keeps up to 3 above the similarity threshold `agent.rag.similarity-threshold` (default `0.45`) and passes them to the model with the question. The model is told to answer policy questions only from them and to cite `[n]`. The response `sources` contains only the cited chunks.
+- In our manual checks, policy questions scored between 0.46 and 0.65 and an events question found nothing above 0.45. The margin is small: lower the threshold if a policy question finds nothing (the log line `Policy search found N excerpts, scores=[...]` shows the scores).
+- Groq has no embedding model on the project's key (testing found none, and `gpt-oss-120b` rejects the embeddings endpoint), which is why embeddings are local.
 
 ## Configuration and secrets
 
@@ -61,7 +72,7 @@ set -a; source .env; set +a
 mvn test
 ```
 
-Six tests, in `ChatApiIntegrationTest`, `ChatApiErrorHandlingTest` and `CatalogToolsIntegrationTest`:
+Seventeen tests, in `ChatApiIntegrationTest`, `ChatApiErrorHandlingTest`, `CatalogToolsIntegrationTest`, `PolicyDocumentIngestorTest`, `AgentChatServiceTest` and `PolicyQuestionIntegrationTest`:
 
 - a valid message returns `200` with a non-empty reply (this makes a **real call to Groq**, so it needs `GROQ_API_KEY` and uses a few tokens),
 - a blank message returns `400`,
@@ -71,6 +82,8 @@ Six tests, in `ChatApiIntegrationTest`, `ChatApiErrorHandlingTest` and `CatalogT
 - asking for the published events returns a reply that mentions a real Catalog event (**real Groq call**).
 
 The last two tests need Catalog running on port 8081 with at least one published event; they are skipped when Catalog is not reachable. `ChatApiIntegrationTest` turns the MCP client off, so it does not need Catalog.
+
+The RAG tests: chunk splitting, stable ids and the real policy files (`PolicyDocumentIngestorTest`, no Spring), citation extraction and prompt building (`AgentChatServiceTest`, no Spring), and `PolicyQuestionIntegrationTest`, which checks that chunks are stored at startup, that ingesting twice does not duplicate them, and that "How long does a seat hold last?" gets an answer mentioning 10 that cites `seat-holds.md` (**real Groq call**, needs `ai_db` and the embedding model).
 
 The integration tests also start the application against the local `ai_db`, so run `docker compose up -d ai-db` first. In IntelliJ, set `GROQ_API_KEY` in the JUnit run configuration.
 
@@ -82,4 +95,6 @@ Implemented (T-061): the Groq chat endpoint with validation and `503` handling, 
 
 Implemented (T-062): the MCP client connected to Catalog, the two read-only event tools given to the chat client, and two tests.
 
-Pending: Inventory and Booking tools (T-063), Telegram (T-064), RAG (T-065), safety checks (T-066).
+Implemented (T-065): policy documents, local embeddings, the `vector_store` table, ingestion at startup, answers with citations, and the RAG tests.
+
+Pending: Inventory and Booking tools (T-063), Telegram (T-064), safety checks (T-066).
