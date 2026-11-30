@@ -66,12 +66,17 @@ Catalog now generates an event's seats and prices on publish and sends them to I
 
 Catalog now hosts read-only MCP tools (`searchEvents`, `getEventDetails`) at `/mcp`, using the Spring AI MCP server starter over Streamable HTTP. The tools call `EventService` and return published events only. To use the starter, Catalog was upgraded to Spring Boot 4.1.2 and Spring Cloud 2025.1.5, the same versions Booking uses; the existing REST and seat-provisioning checks were rerun and passed after the upgrade. A JSON-RPC script verified the tool list, searches, details and error cases; no automated tests were added. The `/mcp` endpoint has no authentication until T-050. The Inventory and Booking MCP tools are not implemented. This update does not establish end-to-end readiness.
 
-### `inventory-service`
-- **T-020 (Done):** `Seat` entity, repository, and Flyway `V1` schema migration.
-- **T-021 (Done):** `SeatHold` entity, `HoldStatus` enum, repository, and Flyway `V2` migration enforcing one active hold per seat.
-- **T-025 (Done):** `POST /internal/events/{eventId}/seats` idempotent provisioning endpoint (`201` on create, `200` on idempotent retry, `400` on validation errors). Verified via `mvn test`, direct `curl` + PostgreSQL checks, and end-to-end event publishing from `catalog-service`.
-- **T-022 / T-023 / T-024 / T-026 (Pending):** Seat hold lifecycle endpoints, hold expiry scheduler, read queries/MCP tools, and Catalog published-event check are not yet implemented.
+### `inventory-service` (`T-020` – `T-026`)
 
+- **Done:**
+    - `T-020` / `T-021`: `Seat` and `SeatHold` domain entities, JPA repositories, and Flyway migrations (`V1__create_event_seat.sql`, `V2__create_seat_hold.sql`).
+    - `T-025`: Idempotent seat provisioning (`POST /internal/events/{eventId}/seats`), verified manually against PostgreSQL and end-to-end with `catalog-service` (`T-014`).
+    - `T-022` (read queries): `GET /api/events/{eventId}/seats` and `GET /api/events/{eventId}/availability` with natural row/number seat sorting and `GROUP BY status` counts, verified manually via `curl` against `inventory_db` (PostgreSQL); not yet tested against the Angular UI (`T-052`).
+- **Pending:**
+    - `T-022` (hold lifecycle): `POST /internal/holds/status`, `POST /internal/holds`, `POST /internal/holds/{bookingId}/confirm`, and `DELETE /internal/holds/{bookingId}` (not yet tested against `booking-service`).
+    - `T-023`: Scheduled expiry sweep (`HoldExpiryScheduler`).
+    - `T-026`: `CatalogClient` `PUBLISHED` event validation prior to hold creation.
+    - `T-024`: Read-only MCP tools (`InventoryMcpTools`).
 ## AI Agent skeleton (T-060)
 
 `ai-agent-service` now exists as a Spring Boot 4.1 skeleton on port 8085 with its own `ai_db` (PostgreSQL 16 with pgvector, port 5436). Flyway applies one migration that installs the `vector` extension. Verified manually: the application starts, health is UP, and the extension is installed. There are no endpoints, LLM calls, tools or tests yet. Groq is the agreed LLM provider (ADR 0005); linking a Telegram chat to a customer is not designed yet. This update does not establish end-to-end readiness.
