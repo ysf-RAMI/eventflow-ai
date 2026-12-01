@@ -1,8 +1,11 @@
 package com.eventflow.inventory.exception;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -37,5 +40,29 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Malformed JSON request body");
+    }
+
+
+
+    @ExceptionHandler(SeatNotFoundException.class)
+    public ProblemDetail handleSeatNotFound(SeatNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Seat Not Found");
+        return problem;
+    }
+
+    @ExceptionHandler({
+            SeatConflictException.class,
+            ObjectOptimisticLockingFailureException.class,
+            PessimisticLockingFailureException.class,
+            DataIntegrityViolationException.class
+    })
+    public ProblemDetail handleConflict(Exception ex) {
+        String detail = (ex instanceof SeatConflictException)
+                ? ex.getMessage()
+                : "Seat or hold state conflict occurred";
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, detail);
+        problem.setTitle("Seat Hold Conflict");
+        return problem;
     }
 }
