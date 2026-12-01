@@ -21,7 +21,7 @@ public final class TelegramTypes {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Chat(long id) {
+    public record Chat(long id, String type) {
     }
 
     public record SendMessageRequest(@JsonProperty("chat_id") long chatId, String text) {
