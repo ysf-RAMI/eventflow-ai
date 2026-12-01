@@ -2,43 +2,55 @@ package com.eventflow.payment.service;
 
 import com.eventflow.payment.domain.Payment;
 import com.eventflow.payment.domain.PaymentStatus;
+import com.eventflow.payment.repository.PaymentRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
+@Service
 public class PaymentService {
 
     private final PaymentSimulator simulator;
-    private final ConcurrentHashMap<UUID, Payment> paymentsByBooking =
-            new ConcurrentHashMap<>();
+    private final PaymentRepository repository;
 
-    public PaymentService(PaymentSimulator simulator) {
+    public PaymentService(PaymentSimulator simulator, PaymentRepository repository) {
         this.simulator = simulator;
+        this.repository = repository;
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Payment simulatePayment(UUID bookingId, long amountCents) {
-        Payment payment = paymentsByBooking.computeIfAbsent(
-                bookingId, id -> createPayment(id, amountCents)
-        );
+        Payment payment = repository.findByBookingId(bookingId)
+                .orElseGet(() -> createOrReadPayment(bookingId, amountCents));
 
         if (payment.getAmountCents() != amountCents) {
-            throw new IllegalArgumentException(
-                    "This booking already has a payment with a different amount"
-            );
+            throw new PaymentAmountConflictException();
         }
 
         return payment;
     }
 
-    private Payment createPayment(UUID bookingId, long amountCents) {
-        Payment payment = new Payment(bookingId, amountCents);
+    public Optional<Payment> findByBookingId(UUID bookingId) {
+        return repository.findByBookingId(bookingId);
+    }
 
+    private Payment createOrReadPayment(UUID bookingId, long amountCents) {
+        Payment payment = new Payment(bookingId, amountCents);
         if (simulator.simulate() == PaymentStatus.SUCCEEDED) {
             payment.succeed();
         } else {
             payment.fail();
         }
 
-        return payment;
+        repository.insertIfAbsent(
+                payment.getId(), bookingId, amountCents,
+                payment.getStatus().name(), payment.getCreatedAt()
+        );
+
+        // A concurrent insert may have won. Read the row PostgreSQL kept.
+        return repository.findByBookingId(bookingId).orElseThrow();
     }
 }
