@@ -1,84 +1,62 @@
-# payment-service
+# Payment Service
 
-A deliberately small payment simulator for the MVP. It does not connect to Stripe, PayPal, a bank, or any real payment provider. It does not move money and does not implement refunds.
+EventFlow AI uses this service to simulate payments. It stores one result per
+booking in PostgreSQL. It does not charge cards or move money.
 
-- Port: `8084`
-- Database: `payment_db` (host port `5435`)
-- Interface: internal REST only; no MCP payment tool.
+## Run locally
 
-## Payment model
-
-`Payment`: `id`, `bookingId`, `amountCents`, `status`, `createdAt`.
-
-`PaymentStatus`: `PENDING`, `SUCCEEDED`, `FAILED`.
-
-`bookingId` is unique. Repeating the simulation request for the same booking returns the existing result instead of creating another record. The simulation result is controlled by server-side configuration/test profile; customers cannot submit a trusted success/failure result.
-
-## REST baseline
-
-- `POST /internal/payments/simulate`
-- `GET /internal/payments/by-booking/{bookingId}`
-
-Only Booking calls these internal endpoints. The customer explicitly confirms the payment step through Booking; Booking then invokes the simulator.
-
-## Java structure
-
-```text
- domain/Payment.java
- domain/PaymentStatus.java
- repository/PaymentRepository.java
- service/PaymentService.java
- service/PaymentSimulator.java
- controller/rest/PaymentRestController.java
- dto/SimulatePaymentRequest.java   (record)
- dto/PaymentResponse.java          (record)
-```
-
-## Database
-
-Initial schema baseline: `src/main/resources/db/migration/V1__create_payment_schema.sql`.
-
-## Status
-
-Spring Boot application, Payment entity, PaymentStatus enum, repository, Flyway migration, and PostgreSQL configuration are present. The deterministic simulator, application service, DTO records and internal REST controller are implemented. Service authentication remains pending with the shared identity/infrastructure work; do not expose these endpoints to untrusted clients.
-
-## Running locally
-
-Requires Java 21, Maven and the payment-db container. From the repository root:
+From the EventFlow root, with Docker Desktop running and Java 21 selected:
 
 ```bash
-docker compose up -d payment-db
-cd payment-service
-mvn spring-boot:run
+docker compose up -d --wait payment-db
+mvn -f payment-service/pom.xml spring-boot:run
 ```
 
-GET http://localhost:8084/actuator/health reports startup health.
-The default simulator result is SUCCEEDED. To simulate failures, restart with
-`PAYMENT_SIMULATION_RESULT=FAILED mvn spring-boot:run` in Git Bash.
-Only SUCCEEDED and FAILED are accepted; invalid configuration prevents startup.
-Existing booking results never change when configuration changes.
+The service runs on port 8084 and connects to payment_db on port 5435. Flyway
+creates the payment table on a fresh database, then Hibernate checks the schema.
+Remove any temporary DataSourceAutoConfiguration exclusion from your IntelliJ
+run settings before starting this version.
 
-## Request and response
+Check the service with:
 
-POST /internal/payments/simulate accepts:
-
-```json
-{"bookingId":"3e46589a-26b9-4b7a-a6b9-569295f6b48b","amountCents":15000}
+```bash
+curl -i http://localhost:8084/actuator/health
 ```
 
-Returns HTTP 200 with id, bookingId, amountCents, status and createdAt.
-Both fields are required; amountCents must be a nonnegative integer (zero is
-allowed by the existing schema). IDs must be valid UUIDs. Invalid input returns
-400. Success/failure is never taken from the request body.
+The simulator returns SUCCEEDED by default. To try a failure, stop the service
+and restart it from Git Bash with:
 
-Repeating the same booking and amount returns the saved result, including FAILED.
-Reusing the booking with a different amount returns 409. Concurrent inserts use
-the unique booking_id constraint; after a conflict, the service rolls back before
-reading the winning result in a new transaction. No migration change is required.
-GET /internal/payments/by-booking/{bookingId} returns 200 or 404 when absent.
+```bash
+PAYMENT_SIMULATION_RESULT=FAILED mvn -f payment-service/pom.xml spring-boot:run
+```
 
-## Verification
+Use a fresh booking ID when trying the other outcome. A payment already in
+PostgreSQL keeps its original result.
 
-Automated tests are deferred by the repository's current task scope. Compilation
-is separate from runtime/integration verification. Booking integration and service
-authentication remain pending.
+## Try the API
+
+```bash
+curl -i http://localhost:8084/internal/payments/simulate \
+  -H "Content-Type: application/json" \
+  -d '{"bookingId":"e27047dd-35d2-4d08-b918-4737a161b327","amountCents":15000}'
+
+curl -i http://localhost:8084/internal/payments/by-booking/e27047dd-35d2-4d08-b918-4737a161b327
+```
+
+| Request | Result |
+| --- | --- |
+| Valid simulation | 200 with id, bookingId, amountCents, status and createdAt |
+| Same booking and amount | 200 with the stored result, even after a restart |
+| Same booking and a different amount | 409 |
+| Missing or invalid UUID or amount | 400 |
+| Lookup of an unknown booking | 404 |
+
+Amounts are integers in the smallest currency unit. Zero is allowed.
+The simulator's result comes from server settings. A simulated FAILED result is
+returned in a normal 200 response.
+
+PostgreSQL enforces a unique booking_id. If two requests try to insert at once,
+PostgreSQL keeps one row and the service reads the saved result.
+
+The API is for internal use. Keep it on a trusted network until service
+authentication is in place.
