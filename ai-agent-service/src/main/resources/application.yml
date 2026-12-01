@@ -46,6 +46,9 @@ management:
 agent:
   rag:
     similarity-threshold: 0.45
+  rate-limit:
+    max-requests: 10
+    window: 1m
 
 telegram:
   enabled: ${TELEGRAM_ENABLED:false}
