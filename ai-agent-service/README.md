@@ -1,6 +1,6 @@
 # ai-agent-service
 
-The AI agent for EventFlow AI. It answers customer messages with an LLM (Groq, through Spring AI) and calls the Catalog service's read-only MCP tools (more services will follow), answers policy questions from indexed policy documents (RAG) with citations, and will later talk to customers through Telegram. It owns only its own database, `ai_db`, and never holds business source-of-truth data. See ADR 0003 and ADR 0005.
+The AI agent for EventFlow AI. It answers customer messages with an LLM (Groq, through Spring AI) and calls the Catalog service's read-only MCP tools (more services will follow), answers policy questions from indexed policy documents (RAG) with citations, and talks to customers through Telegram (private chats, public information only). It owns only its own database, `ai_db`, and never holds business source-of-truth data. See ADR 0003 and ADR 0005.
 
 - Port: `8085`
 - Database: `ai_db` (host port `5436`), PostgreSQL 16 with the pgvector extension
@@ -50,6 +50,18 @@ The agent answers policy questions from the markdown files in `src/main/resource
 - In our manual checks, policy questions scored between 0.46 and 0.65 and an events question found nothing above 0.45. The margin is small: lower the threshold if a policy question finds nothing (the log line `Policy search found N excerpts, scores=[...]` shows the scores).
 - Groq has no embedding model on the project's key (testing found none, and `gpt-oss-120b` rejects the embeddings endpoint), which is why embeddings are local.
 
+## Telegram channel
+
+The agent can answer on Telegram (ADR 0005, ADR 0007). It is off by default.
+
+- Create a bot with `@BotFather` (`/newbot`) and put the token in `ai-agent-service/.env` as `TELEGRAM_BOT_TOKEN`. Set `TELEGRAM_ENABLED=true` and start the service (Catalog must be running).
+- The service long-polls Telegram's `getUpdates`, so no public URL is needed. It answers one message at a time.
+- Only text messages in **private chats** are answered; groups and other updates are ignored. `/start` returns a welcome message. A message over 2000 characters is refused, a model failure gives "unavailable right now", and replies over 4096 characters (Telegram's limit) are shortened. Replies are plain text, so the `[1]` citation markers and any `**bold**` markers appear literally.
+- A Telegram chat is not a logged-in customer, so the channel uses the same public capabilities as the web chat (published events and policy documents). There are no bookings or other customer-specific tools, and linking a chat to a customer is not designed.
+- Anyone who finds the bot can use it and spend the Groq quota. There is no rate limit or allowlist yet (T-066).
+- Telegram puts the bot token in every request URL, so the client masks the token in error messages, including its URL-encoded form (`%3A` for the colon). Message text is not logged.
+- The polling offset is kept in memory, so after a restart Telegram may deliver the last unconfirmed message again. While the service is down, the bot does not answer.
+
 ## Configuration and secrets
 
 | Variable | Purpose | Default |
@@ -57,8 +69,10 @@ The agent answers policy questions from the markdown files in `src/main/resource
 | `GROQ_API_KEY` | Groq API key. Required: the service does not start without it. | none |
 | `GROQ_MODEL` | Groq model ID | `openai/gpt-oss-120b` |
 | `CATALOG_MCP_URL` | Base URL of Catalog's MCP server (the endpoint is `/mcp`) | `http://localhost:8081` |
+| `TELEGRAM_ENABLED` | Turns the Telegram channel on | `false` |
+| `TELEGRAM_BOT_TOKEN` | Bot token from `@BotFather`. Required when the channel is on: the service does not start without it. | none |
 
-Create your own key at https://console.groq.com/keys. Put it only in your local `.env` file or your terminal environment. `.env` is ignored by git and must never be committed; `.env.example` shows the variable names. The Telegram bot token will follow the same rule.
+Create your own key at https://console.groq.com/keys. Put it only in your local `.env` file or your terminal environment. `.env` is ignored by git and must never be committed; `.env.example` shows the variable names. The Telegram bot token follows the same rule. If it leaks, send `/revoke` to `@BotFather` to get a new one.
 
 Groq retired `llama-3.3-70b-versatile` on 16 August 2026, so do not use it. Check Groq's model list when changing `GROQ_MODEL`.
 
@@ -72,7 +86,7 @@ set -a; source .env; set +a
 mvn test
 ```
 
-Seventeen tests, in `ChatApiIntegrationTest`, `ChatApiErrorHandlingTest`, `CatalogToolsIntegrationTest`, `PolicyDocumentIngestorTest`, `AgentChatServiceTest` and `PolicyQuestionIntegrationTest`:
+Thirty-one tests, in `ChatApiIntegrationTest`, `ChatApiErrorHandlingTest`, `CatalogToolsIntegrationTest`, `PolicyDocumentIngestorTest`, `AgentChatServiceTest`, `PolicyQuestionIntegrationTest`, `TelegramClientTest`, `TelegramUpdateHandlerTest` and `TelegramPollerTest`:
 
 - a valid message returns `200` with a non-empty reply (this makes a **real call to Groq**, so it needs `GROQ_API_KEY` and uses a few tokens),
 - a blank message returns `400`,
@@ -84,6 +98,8 @@ Seventeen tests, in `ChatApiIntegrationTest`, `ChatApiErrorHandlingTest`, `Catal
 The last two tests need Catalog running on port 8081 with at least one published event; they are skipped when Catalog is not reachable. `ChatApiIntegrationTest` turns the MCP client off, so it does not need Catalog.
 
 The RAG tests: chunk splitting, stable ids and the real policy files (`PolicyDocumentIngestorTest`, no Spring), citation extraction and prompt building (`AgentChatServiceTest`, no Spring), and `PolicyQuestionIntegrationTest`, which checks that chunks are stored at startup, that ingesting twice does not duplicate them, and that "How long does a seat hold last?" gets an answer mentioning 10 that cites `seat-holds.md` (**real Groq call**, needs `ai_db` and the embedding model).
+
+The Telegram tests need no network and no bot: `TelegramClientTest` uses a mocked HTTP server (updates are parsed, the reply is posted as JSON, and an error never contains the token, plain or URL-encoded), `TelegramUpdateHandlerTest` checks `/start`, normal answers, ignored group chats and empty updates, long messages, model failures and long replies, and `TelegramPollerTest` checks the offset and that one failing update does not block the others.
 
 The integration tests also start the application against the local `ai_db`, so run `docker compose up -d ai-db` first. In IntelliJ, set `GROQ_API_KEY` in the JUnit run configuration.
 
@@ -97,4 +113,6 @@ Implemented (T-062): the MCP client connected to Catalog, the two read-only even
 
 Implemented (T-065): policy documents, local embeddings, the `vector_store` table, ingestion at startup, answers with citations, and the RAG tests.
 
-Pending: Inventory and Booking tools (T-063), Telegram (T-064), safety checks (T-066).
+Implemented (T-064): the Telegram channel (client, polling loop, handler) and its tests.
+
+Pending: Inventory and Booking tools (T-063), safety checks (T-066).
