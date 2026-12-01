@@ -1,12 +1,17 @@
 package com.eventflow.payment.service;
 
 import com.eventflow.payment.domain.PaymentStatus;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
+@Component
 public class PaymentSimulator {
 
     private final PaymentStatus result;
 
-    public PaymentSimulator(PaymentStatus result) {
+    public PaymentSimulator(
+            @Value("${payment.simulation.result:SUCCEEDED}") PaymentStatus result
+    ) {
         if (result != PaymentStatus.SUCCEEDED && result != PaymentStatus.FAILED) {
             throw new IllegalArgumentException("Result must be SUCCEEDED or FAILED");
         }
