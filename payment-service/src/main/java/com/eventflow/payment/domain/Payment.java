@@ -3,15 +3,33 @@ package com.eventflow.payment.domain;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
-
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+@Entity
+@Table(name = "payment")
 public class Payment {
 
-    private final UUID id;
-    private final UUID bookingId;
-    private final long amountCents;
-    private final Instant createdAt;
-    private PaymentStatus status;
+    @Id
+    private UUID id;
 
+    @Column(name = "booking_id", nullable = false, unique = true)
+    private UUID bookingId;
+
+    @Column(name = "amount_cents", nullable = false)
+    private long amountCents;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PaymentStatus status;
+    protected Payment() {
+    }
     public Payment(UUID bookingId, long amountCents) {
         this.bookingId = Objects.requireNonNull(bookingId, "bookingId is required");
 
