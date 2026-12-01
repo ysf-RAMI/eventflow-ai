@@ -2,17 +2,20 @@ package com.eventflow.inventory.service;
 
 
 import com.eventflow.inventory.domain.Seat;
+import com.eventflow.inventory.domain.SeatStatus;
+import com.eventflow.inventory.dto.AvailabilityResponse;
 import com.eventflow.inventory.dto.ProvisionSeatsResponse;
+import com.eventflow.inventory.dto.SeatResponse;
 import com.eventflow.inventory.dto.SeatSpec;
 import com.eventflow.inventory.repository.SeatRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class SeatService {
@@ -20,6 +23,25 @@ public class SeatService {
 
 
     public record ProvisionResult(ProvisionSeatsResponse response, boolean created) {}
+
+    private static final Pattern LABEL_PATTERN = Pattern.compile("^([A-Za-z]+)(\\d+)$");
+
+    private static final Comparator<Seat> NATURAL_SEAT_ORDER = (a, b) -> {
+        Matcher m1 = LABEL_PATTERN.matcher(a.getLabel());
+        Matcher m2 = LABEL_PATTERN.matcher(b.getLabel());
+        if (m1.matches() && m2.matches()) {
+            int rowCmp = m1.group(1).compareToIgnoreCase(m2.group(1));
+            if (rowCmp != 0) {
+                return rowCmp;
+            }
+            int numCmp = Integer.compare(Integer.parseInt(m1.group(2)), Integer.parseInt(m2.group(2)));
+            if (numCmp != 0) {
+                return numCmp;
+            }
+        }
+        return a.getLabel().compareToIgnoreCase(b.getLabel());
+    };
+
 
     private final SeatRepository seatRepository;
     private final TransactionTemplate transactionTemplate;
@@ -53,6 +75,32 @@ public class SeatService {
         }
     }
 
+
+    @Transactional(readOnly = true)
+    public List<SeatResponse> listSeats(UUID eventId) {
+        return seatRepository.findByEventId(eventId).stream()
+                .sorted(NATURAL_SEAT_ORDER)
+                .map(SeatResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilityResponse availability(UUID eventId) {
+        List<SeatResponse> seats = listSeats(eventId);
+
+        Map<SeatStatus, Long> counts = new EnumMap<>(SeatStatus.class);
+        for (SeatRepository.StatusCount row : seatRepository.countByEventIdGroupByStatus(eventId)) {
+            counts.put(row.getStatus(), row.getCount());
+        }
+
+        long available = counts.getOrDefault(SeatStatus.AVAILABLE, 0L);
+        long held = counts.getOrDefault(SeatStatus.HELD, 0L);
+        long sold = counts.getOrDefault(SeatStatus.SOLD, 0L);
+        long total = available + held + sold;
+
+        return new AvailabilityResponse(eventId, total, available, held, sold, seats);
+    }
+
     private void validateNoDuplicateLabels(List<SeatSpec> specs) {
         Set<String> seen = new HashSet<>(specs.size());
         for (SeatSpec spec : specs) {
@@ -61,4 +109,6 @@ public class SeatService {
             }
         }
     }
+
+
 }

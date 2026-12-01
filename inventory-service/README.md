@@ -75,17 +75,26 @@ Inventory entity or a cross-service JPA relationship. The local Booking developm
 simulates these calls until the Inventory REST service is available.
 
 
-## Implementation Status
 
-### Implemented
-- **T-020 / T-021 — Domain Model & Schema:** `Seat` and `SeatHold` JPA entities with optimistic locking (`@Version`), domain state transitions (`AVAILABLE`, `HELD`, `SOLD`; `ACTIVE`, `CONFIRMED`, `RELEASED`, `EXPIRED`), and Flyway PostgreSQL migrations (`V1`, `V2`).
-- **T-025 — Internal Seat Provisioning (`POST /internal/events/{eventId}/seats`):**
-    - Idempotent seat creation returning `201 Created` on initial provisioning and `200 OK` on identical retries.
-    - Request validation returning `400 Bad Request` (`application/problem+json`) on empty seat lists, duplicate labels, or negative prices.
-    - Verified via `mvn test`, `curl` checks against PostgreSQL (`inventory_db`), and end-to-end event publishing with `catalog-service`.
+| Method | Route | Caller | Status |
+|---|---|---|---|
+| `POST` | `/internal/events/{eventId}/seats` | Catalog | Implemented (T-025) |
+| `GET` | `/api/events/{eventId}/seats` | UI | Implemented (T-022) |
+| `GET` | `/api/events/{eventId}/availability` | UI | Implemented (T-022) |
+| `POST` | `/internal/holds/status` | Booking | Pending (T-022) |
+| `POST` | `/internal/holds` | Booking | Pending (T-022) |
+| `POST` | `/internal/holds/{bookingId}/confirm` | Booking | Pending (T-022) |
+| `DELETE` | `/internal/holds/{bookingId}` | Booking | Pending (T-022) |
 
-### Pending
-- **T-022:** Atomic multi-seat hold, confirm, and release endpoints (`POST /internal/holds`, `/confirm`, `/release`).
-- **T-023:** Scheduled expiration of overdue `ACTIVE` seat holds.
-- **T-024:** Read-only seat availability queries and MCP tools.
-- **T-026:** Outbound check to `catalog-service` ensuring events are `PUBLISHED` before creating holds (`503` on Catalog outage).
+
+### Current Implementation Status
+
+- **Implemented:**
+  - Domain model (`Seat`, `SeatHold`, `SeatStatus`, `HoldStatus`) and Flyway migrations `V1`–`V2` (`T-020`, `T-021`).
+  - Idempotent seat provisioning via `POST /internal/events/{eventId}/seats` (`T-025`), verified manually against `inventory_db` (PostgreSQL) and end-to-end with `catalog-service` (`T-014`).
+  - Public read endpoints `GET /api/events/{eventId}/seats` and `GET /api/events/{eventId}/availability` (`T-022`): returns seats sorted naturally by row letter and seat number (`A1, A2, ..., A10, B1`), aggregates `total`, `available`, `held`, and `sold` counts via `GROUP BY status`, returns `200 OK` with empty/zero payloads for events without seats, and returns `400 Bad Request` (`ProblemDetail`) on malformed UUIDs. Verified manually via `curl` against `inventory_db` (PostgreSQL); not yet tested against the Angular frontend (`T-052`).
+- **Pending:**
+  - Atomic seat holds, status checks, confirm, and release (`T-022` hold lifecycle) — not yet tested against `booking-service`.
+  - Background expiry sweep for unpaid holds (`T-023`).
+  - Outbound `PUBLISHED` event check against `catalog-service` (`T-026`).
+  - Read-only MCP tools (`T-024`).
