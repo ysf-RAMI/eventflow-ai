@@ -23,3 +23,7 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+
+  inventory:
+    hold:
+      duration: PT10M
