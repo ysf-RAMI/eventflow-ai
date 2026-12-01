@@ -7,6 +7,8 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 
@@ -53,7 +55,13 @@ public class TelegramClient {
     }
 
     private TelegramApiException failure(String action, RuntimeException ex) {
-        String detail = String.valueOf(ex.getMessage()).replace(token, "***");
+        String detail = mask(String.valueOf(ex.getMessage()));
         return new TelegramApiException(action + " failed: " + detail);
+    }
+
+    /** Replaces the token, both as written and as URL-encoded (the ':' becomes %3A in request URLs). */
+    private String mask(String text) {
+        return text.replace(token, "***")
+                .replace(URLEncoder.encode(token, StandardCharsets.UTF_8), "***");
     }
 }
