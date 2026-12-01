@@ -1,15 +1,14 @@
 package com.eventflow.payment.domain;
 
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
-import java.time.Instant;
-import java.util.UUID;
-
 @Entity
 @Table(name = "payment")
 public class Payment {
@@ -23,29 +22,46 @@ public class Payment {
     @Column(name = "amount_cents", nullable = false)
     private long amountCents;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private PaymentStatus status;
-
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PaymentStatus status;
     protected Payment() {
     }
+    public Payment(UUID bookingId, long amountCents) {
+        this.bookingId = Objects.requireNonNull(bookingId, "bookingId is required");
 
-    public static Payment create(UUID bookingId, long amountCents, Instant createdAt) {
-        if (bookingId == null || amountCents < 0 || createdAt == null) {
-            throw new IllegalArgumentException("Booking, non-negative amount and creation time are required");
+        if (amountCents < 0) {
+            throw new IllegalArgumentException("amountCents must be zero or positive");
         }
-        Payment payment = new Payment();
-        payment.id = UUID.randomUUID();
-        payment.bookingId = bookingId;
-        payment.amountCents = amountCents;
-        payment.createdAt = createdAt;
-        payment.status = PaymentStatus.PENDING;
-        return payment;
+
+        this.id = UUID.randomUUID();
+        this.amountCents = amountCents;
+        this.createdAt = Instant.now();
+        this.status = PaymentStatus.PENDING;
     }
 
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getBookingId() {
+        return bookingId;
+    }
+
+    public long getAmountCents() {
+        return amountCents;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public PaymentStatus getStatus() {
+        return status;
+    }
     public void succeed() {
         requirePending();
         status = PaymentStatus.SUCCEEDED;
@@ -55,12 +71,6 @@ public class Payment {
         requirePending();
         status = PaymentStatus.FAILED;
     }
-
-    public UUID getId() { return id; }
-    public UUID getBookingId() { return bookingId; }
-    public long getAmountCents() { return amountCents; }
-    public PaymentStatus getStatus() { return status; }
-    public Instant getCreatedAt() { return createdAt; }
 
     private void requirePending() {
         if (status != PaymentStatus.PENDING) {

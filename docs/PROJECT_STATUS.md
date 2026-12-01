@@ -45,8 +45,7 @@ Testing and runtime verification belong to a later, explicitly approved QA phase
 
 Payment now includes its DTO records, deterministic simulator, application service
 and internal REST controller. Duplicate booking requests return the stored result;
-conflicting amounts return 409. Concurrent insertion conflicts are recovered after
-rollback. No schema changes were needed. Booking integration and internal endpoint
+conflicting amounts return 409. PostgreSQL keeps one row per booking when requests arrive together. No schema changes were needed. Booking integration and internal endpoint
 authentication remain pending. This update does not establish end-to-end readiness.
 
 

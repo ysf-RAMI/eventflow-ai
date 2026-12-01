@@ -6,11 +6,14 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class PaymentSimulator {
+
     private final PaymentStatus result;
 
-    public PaymentSimulator(@Value("${payment.simulation.result:SUCCEEDED}") PaymentStatus result) {
+    public PaymentSimulator(
+            @Value("${payment.simulation.result:SUCCEEDED}") PaymentStatus result
+    ) {
         if (result != PaymentStatus.SUCCEEDED && result != PaymentStatus.FAILED) {
-            throw new IllegalArgumentException("payment.simulation.result must be SUCCEEDED or FAILED");
+            throw new IllegalArgumentException("Result must be SUCCEEDED or FAILED");
         }
         this.result = result;
     }
