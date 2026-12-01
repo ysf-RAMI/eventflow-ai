@@ -44,4 +44,19 @@ public class Payment {
     public PaymentStatus getStatus() {
         return status;
     }
+    public void succeed() {
+        requirePending();
+        status = PaymentStatus.SUCCEEDED;
+    }
+
+    public void fail() {
+        requirePending();
+        status = PaymentStatus.FAILED;
+    }
+
+    private void requirePending() {
+        if (status != PaymentStatus.PENDING) {
+            throw new IllegalStateException("Payment is already " + status);
+        }
+    }
 }
