@@ -98,3 +98,19 @@ GET returns the same response, or 404 if the booking has no payment.
 `PAYMENT_SIMULATION_RESULT` selects SUCCEEDED (default) or FAILED on the server.
 These routes are implemented; service authentication is still pending and they
 must remain restricted to trusted local development until it is integrated.
+
+## Rate limiting (T-066)
+
+`POST /api/agent/chat` is limited per client address (default 10 requests per minute). Above the limit the
+service answers before any model call:
+
+```
+HTTP/1.1 429 Too Many Requests
+Retry-After: 42
+Content-Type: application/problem+json
+
+{"type":"about:blank","title":"Too Many Requests","status":429,
+ "detail":"Too many messages, please wait before sending another"}
+```
+
+`Retry-After` is the number of seconds until the client can send again.

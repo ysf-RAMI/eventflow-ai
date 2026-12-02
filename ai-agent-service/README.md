@@ -116,3 +116,28 @@ Implemented (T-065): policy documents, local embeddings, the `vector_store` tabl
 Implemented (T-064): the Telegram channel (client, polling loop, handler) and its tests.
 
 Pending: Inventory and Booking tools (T-063), safety checks (T-066).
+
+## Safety limits
+
+See ADR 0008. The model is not the security boundary: the backend decides what it can do.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `agent.rate-limit.max-requests` | `10` | Chat messages allowed per client in one window |
+| `agent.rate-limit.window` | `1m` | Length of the window |
+| `agent.tools.public-tools` | `searchEvents`, `getEventDetails` | The only tools the model can use. An empty list means none |
+
+- The web chat answers `429` with a `Retry-After` header. A Telegram chat gets a short message. Neither calls the model.
+- The service will not start if `agent.tools.public-tools` contains `payBooking`, `confirmPayment`,
+  `simulatePayment` or `refundBooking`.
+- Any setting can be changed with an environment variable, for example `AGENT_RATE_LIMIT_MAX_REQUESTS=2`.
+
+### Running the tests
+
+The integration tests call the real Groq API, so load your `.env` first. Turn Telegram off, otherwise the tests
+start the real bot and can take a message meant for a running app:
+
+```bash
+set -a; source .env; set +a
+TELEGRAM_ENABLED=false mvn test
+```
