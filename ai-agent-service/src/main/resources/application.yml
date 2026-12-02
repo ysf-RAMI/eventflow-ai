@@ -49,6 +49,10 @@ agent:
   rate-limit:
     max-requests: 10
     window: 1m
+  tools:
+    public-tools:
+      - searchEvents
+      - getEventDetails
 
 telegram:
   enabled: ${TELEGRAM_ENABLED:false}
