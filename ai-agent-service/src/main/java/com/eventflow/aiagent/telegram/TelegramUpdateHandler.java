@@ -1,6 +1,7 @@
 package com.eventflow.aiagent.telegram;
 
 import com.eventflow.aiagent.exception.AgentUnavailableException;
+import com.eventflow.aiagent.ratelimit.RateLimiter;
 import com.eventflow.aiagent.service.AgentChatService;
 import com.eventflow.aiagent.telegram.TelegramTypes.Message;
 import com.eventflow.aiagent.telegram.TelegramTypes.Update;
@@ -18,13 +19,17 @@ public class TelegramUpdateHandler {
             + "or about seat holds, payment, cancellations and refunds.";
     static final String TOO_LONG = "Your message is too long. Please keep it under 2000 characters.";
     static final String UNAVAILABLE = "The assistant is unavailable right now, try again later.";
+    static final String RATE_LIMITED_PREFIX = "You are sending messages too fast.";
 
     private final TelegramClient telegramClient;
     private final AgentChatService chatService;
+    private final RateLimiter rateLimiter;
 
-    public TelegramUpdateHandler(TelegramClient telegramClient, AgentChatService chatService) {
+    public TelegramUpdateHandler(TelegramClient telegramClient, AgentChatService chatService,
+                                 RateLimiter rateLimiter) {
         this.telegramClient = telegramClient;
         this.chatService = chatService;
+        this.rateLimiter = rateLimiter;
     }
 
     public void handle(Update update) {
@@ -35,15 +40,20 @@ public class TelegramUpdateHandler {
         if (!"private".equals(message.chat().type())) {
             return;
         }
-        telegramClient.sendMessage(message.chat().id(), answer(message.text().trim()));
+        telegramClient.sendMessage(message.chat().id(), answer(message.chat().id(), message.text().trim()));
     }
 
-    String answer(String text) {
+    String answer(long chatId, String text) {
         if (text.equals("/start") || text.startsWith("/start ")) {
             return WELCOME;
         }
         if (text.length() > MAX_QUESTION_LENGTH) {
             return TOO_LONG;
+        }
+        RateLimiter.Decision decision = rateLimiter.tryAcquire("telegram:" + chatId);
+        if (!decision.allowed()) {
+            return RATE_LIMITED_PREFIX + " Please wait " + decision.retryAfterSeconds()
+                    + " seconds and try again.";
         }
         try {
             String reply = chatService.chat(text).reply();
