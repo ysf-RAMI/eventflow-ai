@@ -13,11 +13,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/**
- * Limits {@code POST /api/agent/chat} per client address (ADR 0008). A blocked request is answered
- * before the controller runs, so no model call is made. The key is the TCP address of the caller;
- * {@code X-Forwarded-For} is not trusted because any client can set it.
- */
 @Component
 public class ChatRateLimitFilter extends OncePerRequestFilter {
 
