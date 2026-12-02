@@ -15,6 +15,10 @@ spring:
         replay-reasoning-content: false
     model:
       embedding: transformers
+    embedding:
+      transformer:
+        cache:
+          directory: ${user.home}/.cache/eventflow-ai/onnx
     vectorstore:
       pgvector:
         dimensions: 384
