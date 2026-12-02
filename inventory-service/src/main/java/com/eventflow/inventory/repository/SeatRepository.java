@@ -3,10 +3,15 @@ package com.eventflow.inventory.repository;
 import com.eventflow.inventory.domain.Seat;
 
 import com.eventflow.inventory.domain.SeatStatus;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,5 +33,10 @@ public interface SeatRepository extends JpaRepository<Seat, UUID> {
             group by s.status
             """)
     List<StatusCount> countByEventIdGroupByStatus(@Param("eventId") UUID eventId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @Query("select s from Seat s where s.id in :ids order by s.id asc")
+    List<Seat> findAllByIdInForUpdateOrderById(@Param("ids") Collection<UUID> ids);
 }
 
