@@ -2,6 +2,7 @@ package com.eventflow.aiagent.telegram;
 
 import com.eventflow.aiagent.dto.ChatResponse;
 import com.eventflow.aiagent.exception.AgentUnavailableException;
+import com.eventflow.aiagent.ratelimit.RateLimiter;
 import com.eventflow.aiagent.service.AgentChatService;
 import com.eventflow.aiagent.telegram.TelegramTypes.Chat;
 import com.eventflow.aiagent.telegram.TelegramTypes.Message;
@@ -10,11 +11,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -29,7 +33,12 @@ class TelegramUpdateHandlerTest {
     void setUp() {
         telegramClient = mock(TelegramClient.class);
         chatService = mock(AgentChatService.class);
-        handler = new TelegramUpdateHandler(telegramClient, chatService);
+        handler = handlerWithLimit(100);
+    }
+
+    private TelegramUpdateHandler handlerWithLimit(int maxRequests) {
+        return new TelegramUpdateHandler(telegramClient, chatService,
+                new RateLimiter(maxRequests, Duration.ofMinutes(1), Clock.systemUTC()));
     }
 
     private static Update privateText(String text) {
@@ -96,5 +105,45 @@ class TelegramUpdateHandlerTest {
         verify(telegramClient).sendMessage(org.mockito.ArgumentMatchers.eq(42L), sent.capture());
         assertEquals(TelegramUpdateHandler.TELEGRAM_MAX_LENGTH, sent.getValue().length());
         assertTrue(sent.getValue().endsWith("…"));
+    }
+
+    @Test
+    void shouldStopCallingTheModelOnceTheLimitIsReached() {
+        handler = handlerWithLimit(2);
+        when(chatService.chat("hi")).thenReturn(new ChatResponse("ok", List.of()));
+
+        handler.handle(privateText("hi"));
+        handler.handle(privateText("hi"));
+        handler.handle(privateText("hi"));
+
+        verify(chatService, times(2)).chat("hi");
+        ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
+        verify(telegramClient, times(3)).sendMessage(org.mockito.ArgumentMatchers.eq(42L), sent.capture());
+        assertTrue(sent.getAllValues().get(2).startsWith(TelegramUpdateHandler.RATE_LIMITED_PREFIX));
+    }
+
+    @Test
+    void shouldLimitEachChatSeparately() {
+        handler = handlerWithLimit(1);
+        when(chatService.chat("hi")).thenReturn(new ChatResponse("ok", List.of()));
+
+        handler.handle(privateText("hi"));
+        handler.handle(new Update(2, new Message(new Chat(43, "private"), "hi")));
+
+        verify(telegramClient).sendMessage(42L, "ok");
+        verify(telegramClient).sendMessage(43L, "ok");
+    }
+
+    @Test
+    void shouldNotCountWelcomeMessagesAgainstTheLimit() {
+        handler = handlerWithLimit(1);
+        when(chatService.chat("hi")).thenReturn(new ChatResponse("ok", List.of()));
+
+        for (int i = 0; i < 5; i++) {
+            handler.handle(privateText("/start"));
+        }
+        handler.handle(privateText("hi"));
+
+        verify(telegramClient).sendMessage(42L, "ok");
     }
 }
