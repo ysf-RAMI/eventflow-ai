@@ -89,18 +89,17 @@ simulates these calls until the Inventory REST service is available.
 
 ### Current Implementation Status
 
-### Implemented Endpoints (`T-025`, `T-022`)
+### Implemented Endpoints (T-025, T-022)
+- `POST /internal/events/{eventId}/seats` — Idempotent seat provisioning from Catalog (`201 Created` on first write, `200 OK` on retry).
+- `GET /api/events/{eventId}/seats` — Natural-ordered seat listing (`A1`, `A2`, `A10`, `B1`).
+- `GET /api/events/{eventId}/availability` — Event seat status counts (`total`, `available`, `held`, `sold`) plus seat list.
+- `POST /internal/holds/status` — Ordered batch seat status lookup (`AVAILABLE`, `HELD`, `SOLD`).
+- `POST /internal/holds` — Atomic all-or-nothing multi-seat hold creation with idempotent retry handling.
+- `POST /internal/holds/{bookingId}/confirm` — Atomically transitions active, unexpired holds to `CONFIRMED` and seats to `SOLD` (`204 No Content`, idempotent on already-confirmed bookings, `409 Conflict` on expired or invalid holds, `404 Not Found` if unknown).
+- `DELETE /internal/holds/{bookingId}` — Idempotently releases active holds (`RELEASED`) and returns seats to `AVAILABLE` (`204 No Content`), leaving `CONFIRMED` holds and `SOLD` seats untouched.
 
-- `POST /internal/events/{eventId}/seats` — Idempotent batch seat provisioning (`201` on creation, `200` if already provisioned, `400` on invalid input).
-- `GET /api/events/{eventId}/seats` — Natural-ordered seat list (`A1, A2, ..., A10, B1`) for an event (`200`).
-- `GET /api/events/{eventId}/availability` — Aggregated seat status counts (`total`, `available`, `held`, `sold`) and seat list (`200`).
-- `POST /internal/holds/status` — Ordered batch seat status lookup returning a bare JSON array of statuses (`200`), `400` on empty/duplicate IDs, or `404` on unknown/wrong-event seats.
-- `POST /internal/holds` — Atomic all-or-nothing multi-seat hold (`200`) using deterministic ID-ordered `PESSIMISTIC_WRITE` row locks, `@Version` optimistic locking, PostgreSQL partial unique index (`uk_seat_hold_one_active_per_seat`), authoritative `PT10M` expiry (`inventory.hold.duration`), and idempotent retries per `bookingId` (`409` on seat conflict or mismatched seat set for an active `bookingId`).
-
-### Verification & Current Limitations
-
-- **Verified manually:** Tested against PostgreSQL (`eventflow-inventory-db` on port `5433`), covering single/multi-seat holds, idempotent retries returning the same `holdId`, all-or-nothing rollback on partial seat conflicts (`409`), unknown/cross-event seat rejection (`404`), and 15-request concurrent contention on a single seat (1x `200`, 14x `409`).
-- **Pending / not yet verified:**
-  - Hold confirmation (`POST /internal/holds/{bookingId}/confirm`) and release (`DELETE /internal/holds/{bookingId}`) are not yet implemented (`T-022` next slice).
-  - Background expiration sweep (`HoldExpiryScheduler`, `T-023`) is not yet implemented.
-  - Published-event verification via `CatalogClient` (`T-026`) is not yet wired; holds on unpublished events are not blocked yet, and live end-to-end integration against `booking-service` has not been executed.
+### Current Limitations & Pending Tasks
+- **Verified manually** against local PostgreSQL (`inventory_db` on port `5433`) via REST scripts and `psql` inspection; automated JUnit/Testcontainers integration tests are not yet added.
+- **T-023 (Pending):** Automatic background expiration of unpaid holds (`HoldExpiryScheduler`) is not implemented yet.
+- **T-026 (Pending):** Published-event validation against `catalog-service` before hold creation is not implemented yet (holds currently accept any provisioned `eventId`).
+- **T-024 (Pending):** Read-only MCP tools for `ai-agent-service` are not implemented yet.
