@@ -13,4 +13,6 @@ public interface SeatHoldRepository extends JpaRepository<SeatHold, UUID> {
     List<SeatHold> findByBookingIdAndStatus(UUID bookingId, HoldStatus status);
 
     List<SeatHold> findByStatusAndExpiresAtLessThanEqual(HoldStatus status, Instant now);
+
+    List<SeatHold> findByBookingIdOrderBySeatIdAsc(UUID bookingId);
 }
