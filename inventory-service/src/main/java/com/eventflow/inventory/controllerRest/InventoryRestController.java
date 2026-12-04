@@ -7,13 +7,9 @@ import com.eventflow.inventory.service.SeatService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 // Add these imports:
-import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
 import java.util.UUID;
 
@@ -59,5 +55,17 @@ public class InventoryRestController {
     @PostMapping("/internal/holds")
     public ResponseEntity<HoldResponse> createHold(@Valid @RequestBody CreateHoldRequest request) {
         return ResponseEntity.ok(seatHoldService.hold(request));
+    }
+
+    @PostMapping("/internal/holds/{bookingId}/confirm")
+    public ResponseEntity<Void> confirmHold(@PathVariable UUID bookingId) {
+        seatHoldService.confirm(bookingId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/internal/holds/{bookingId}")
+    public ResponseEntity<Void> releaseHold(@PathVariable UUID bookingId) {
+        seatHoldService.release(bookingId);
+        return ResponseEntity.noContent().build();
     }
 }
