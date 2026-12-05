@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface SeatRepository extends JpaRepository<Seat, UUID> {
@@ -38,5 +39,10 @@ public interface SeatRepository extends JpaRepository<Seat, UUID> {
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
     @Query("select s from Seat s where s.id in :ids order by s.id asc")
     List<Seat> findAllByIdInForUpdateOrderById(@Param("ids") Collection<UUID> ids);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @Query("select s from Seat s where s.id = :id")
+    Optional<Seat> findByIdForUpdate(@Param("id") UUID id);
 }
 
