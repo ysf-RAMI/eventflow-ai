@@ -97,9 +97,10 @@ simulates these calls until the Inventory REST service is available.
 - `POST /internal/holds` — Atomic all-or-nothing multi-seat hold creation with idempotent retry handling.
 - `POST /internal/holds/{bookingId}/confirm` — Atomically transitions active, unexpired holds to `CONFIRMED` and seats to `SOLD` (`204 No Content`, idempotent on already-confirmed bookings, `409 Conflict` on expired or invalid holds, `404 Not Found` if unknown).
 - `DELETE /internal/holds/{bookingId}` — Idempotently releases active holds (`RELEASED`) and returns seats to `AVAILABLE` (`204 No Content`), leaving `CONFIRMED` holds and `SOLD` seats untouched.
+- **Hold Expiry Scheduler (`T-023`):** Periodically sweeps expired `ACTIVE` holds (`inventory.hold.sweep-interval`, default `PT30S`), transitions them to `EXPIRED`, and releases their seats back to `AVAILABLE` in isolated per-hold transactions using pessimistic seat locks. Verified manually against PostgreSQL (`eventflow-inventory-db`).
+
 
 ### Current Limitations & Pending Tasks
 - **Verified manually** against local PostgreSQL (`inventory_db` on port `5433`) via REST scripts and `psql` inspection; automated JUnit/Testcontainers integration tests are not yet added.
-- **T-023 (Pending):** Automatic background expiration of unpaid holds (`HoldExpiryScheduler`) is not implemented yet.
 - **T-026 (Pending):** Published-event validation against `catalog-service` before hold creation is not implemented yet (holds currently accept any provisioned `eventId`).
 - **T-024 (Pending):** Read-only MCP tools for `ai-agent-service` are not implemented yet.
