@@ -53,7 +53,7 @@ class BookingMcpToolsTest {
     void shouldReturnAViewOfEachBooking() {
         when(bookingService.getBookingsByCustomerId(customerId)).thenReturn(List.of(booking()));
 
-        List<BookingView> result = tools.getMyBookings(customerId);
+        List<BookingView> result = tools.bookingsOf(customerId);
 
         assertEquals(List.of(new BookingView(bookingId, BookingStatus.HELD, eventId, 5000L, holdExpiresAt)), result);
     }

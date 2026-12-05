@@ -2,6 +2,7 @@ package com.example.bookingservice.mcp;
 
 import com.example.bookingservice.Exception.BookingNotFoundException;
 import com.example.bookingservice.service.BookingService;
+import org.springframework.ai.mcp.annotation.McpMeta;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
@@ -20,10 +21,12 @@ public class BookingMcpTools {
 
     @McpTool(
             name = "getMyBookings",
-            description = "Get all bookings belonging to a customer")
-    public List<BookingView> getMyBookings(
-            @McpToolParam(description = "Customer UUID", required = true) UUID customerId
-    ) {
+            description = "Get all bookings of the current customer. The customer is identified by the system")
+    public List<BookingView> getMyBookings(McpMeta meta) {
+        return bookingsOf(CallerIdentity.customerIdFrom(meta.get(CallerIdentity.CUSTOMER_ID_KEY)));
+    }
+
+    List<BookingView> bookingsOf(UUID customerId) {
         return bookingService.getBookingsByCustomerId(customerId).stream()
                 .map(BookingView::from)
                 .toList();
