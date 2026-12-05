@@ -24,6 +24,7 @@ management:
     health:
       show-details: when-authorized
 
-  inventory:
-    hold:
-      duration: PT10M
+inventory:
+  hold:
+    duration: PT10M
+    sweep-interval: PT30S
