@@ -97,8 +97,8 @@ Safety baseline (ADR 0008): `ai-agent-service` now limits how much each client c
   - Idempotent seat provisioning (`POST /internal/events/{eventId}/seats`) (`T-025`).
   - Natural-ordered seat queries and availability counts (`GET /api/events/{eventId}/seats`, `GET /api/events/{eventId}/availability`) (`T-022`).
   - Seat status lookup, atomic all-or-nothing multi-seat hold creation, hold confirmation, and hold release (`POST /internal/holds/status`, `POST /internal/holds`, `POST /internal/holds/{bookingId}/confirm`, `DELETE /internal/holds/{bookingId}`) (`T-022`).
+  - - **T-023 (Hold Expiry Scheduler):** Implemented `HoldExpiryScheduler` with `@EnableScheduling`, batch processing (`BATCH_LIMIT = 100`), `REQUIRES_NEW` per-hold transactions, and `PESSIMISTIC_WRITE` seat locking. Verified manually against local PostgreSQL; automated concurrency/expiry integration tests remain deferred.
 - **Pending / Known Gaps:**
-  - `T-023`: Background hold expiry scheduler (`HoldExpiryScheduler`) not yet implemented.
   - `T-026`: Catalog `PUBLISHED` event validation prior to hold creation not yet implemented.
   - `T-024`: Read-only MCP tools not yet implemented.
   - Verified manually against PostgreSQL; does not establish end-to-end readiness with `booking-service` or automated concurrency test coverage yet.
