@@ -44,10 +44,10 @@ public class GlobalExceptionHandler {
 
 
 
-    @ExceptionHandler(SeatNotFoundException.class)
-    public ProblemDetail handleSeatNotFound(SeatNotFoundException ex) {
+    @ExceptionHandler({SeatNotFoundException.class, HoldNotFoundException.class})
+    public ProblemDetail handleNotFound(RuntimeException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
-        problem.setTitle("Seat Not Found");
+        problem.setTitle(ex instanceof HoldNotFoundException ? "Hold Not Found" : "Seat Not Found");
         return problem;
     }
 
