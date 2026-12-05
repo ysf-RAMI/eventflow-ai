@@ -65,33 +65,7 @@ Catalog now generates an event's seats and prices on publish and sends them to I
 
 Catalog now hosts read-only MCP tools (`searchEvents`, `getEventDetails`) at `/mcp`, using the Spring AI MCP server starter over Streamable HTTP. The tools call `EventService` and return published events only. To use the starter, Catalog was upgraded to Spring Boot 4.1.2 and Spring Cloud 2025.1.5, the same versions Booking uses; the existing REST and seat-provisioning checks were rerun and passed after the upgrade. A JSON-RPC script verified the tool list, searches, details and error cases; no automated tests were added. The `/mcp` endpoint has no authentication until T-050. The Inventory and Booking MCP tools are not implemented. This update does not establish end-to-end readiness.
 
-### `inventory-service` (`T-020` – `T-026`)
 
-- **Done:**
-    - `T-020` / `T-021`: `Seat` and `SeatHold` domain entities, JPA repositories, and Flyway migrations (`V1__create_event_seat.sql`, `V2__create_seat_hold.sql`).
-    - `T-025`: Idempotent seat provisioning (`POST /internal/events/{eventId}/seats`), verified manually against PostgreSQL and end-to-end with `catalog-service` (`T-014`).
-    - `T-022` (read queries): `GET /api/events/{eventId}/seats` and `GET /api/events/{eventId}/availability` with natural row/number seat sorting and `GROUP BY status` counts, verified manually via `curl` against `inventory_db` (PostgreSQL); not yet tested against the Angular UI (`T-052`).
-    - ### Implemented Endpoints (`T-025`, `T-022`)
-
-- `POST /internal/events/{eventId}/seats` — Idempotent batch seat provisioning (`201` on creation, `200` if already provisioned, `400` on invalid input).
-- `GET /api/events/{eventId}/seats` — Natural-ordered seat list (`A1, A2, ..., A10, B1`) for an event (`200`).
-- `GET /api/events/{eventId}/availability` — Aggregated seat status counts (`total`, `available`, `held`, `sold`) and seat list (`200`).
-- `POST /internal/holds/status` — Ordered batch seat status lookup returning a bare JSON array of statuses (`200`), `400` on empty/duplicate IDs, or `404` on unknown/wrong-event seats.
-- `POST /internal/holds` — Atomic all-or-nothing multi-seat hold (`200`) using deterministic ID-ordered `PESSIMISTIC_WRITE` row locks, `@Version` optimistic locking, PostgreSQL partial unique index (`uk_seat_hold_one_active_per_seat`), authoritative `PT10M` expiry (`inventory.hold.duration`), and idempotent retries per `bookingId` (`409` on seat conflict or mismatched seat set for an active `bookingId`).
-
-### Verification & Current Limitations
-
-- **Verified manually:** Tested against PostgreSQL (`eventflow-inventory-db` on port `5433`), covering single/multi-seat holds, idempotent retries returning the same `holdId`, all-or-nothing rollback on partial seat conflicts (`409`), unknown/cross-event seat rejection (`404`), and 15-request concurrent contention on a single seat (1x `200`, 14x `409`).
-- **Pending / not yet verified:**
-  - Hold confirmation (`POST /internal/holds/{bookingId}/confirm`) and release (`DELETE /internal/holds/{bookingId}`) are not yet implemented (`T-022` next slice).
-  - Background expiration sweep (`HoldExpiryScheduler`, `T-023`) is not yet implemented.
-  - Published-event verification via `CatalogClient` (`T-026`) is not yet wired; holds on unpublished events are not blocked yet, and live end-to-end integration against `booking-service` has not been executed.
-- **Pending:**
-    - `T-022` (hold lifecycle): `POST /internal/holds/{bookingId}/confirm`, and `DELETE /internal/holds/{bookingId}` (not yet tested against `booking-service`).
-    - `T-023`: Scheduled expiry sweep (`HoldExpiryScheduler`).
-    - `T-026`: `CatalogClient` `PUBLISHED` event validation prior to hold creation.
-    - `T-024`: Read-only MCP tools (`InventoryMcpTools`).
-  
 ## AI Agent skeleton (T-060)
 
 `ai-agent-service` now exists as a Spring Boot 4.1 skeleton on port 8085 with its own `ai_db` (PostgreSQL 16 with pgvector, port 5436). Flyway applies one migration that installs the `vector` extension. Verified manually: the application starts, health is UP, and the extension is installed. There are no endpoints, LLM calls, tools or tests yet. Groq is the agreed LLM provider (ADR 0005); linking a Telegram chat to a customer is not designed yet. This update does not establish end-to-end readiness.
@@ -113,3 +87,18 @@ Catalog now hosts read-only MCP tools (`searchEvents`, `getEventDetails`) at `/m
 `ai-agent-service` can now answer on Telegram. A small client calls the Bot API (`getUpdates` and `sendMessage`) with Spring's `RestClient`, a polling loop long-polls Telegram on its own thread, and a handler answers text messages in private chats through the same chat service as the web chat, so the bot uses the Catalog event tools and the policy documents (ADR 0007). `/start` returns a welcome message; groups and non-text updates are ignored; messages over 2000 characters are refused; replies are shortened to Telegram's 4096-character limit. The channel is off unless `TELEGRAM_ENABLED=true` and `TELEGRAM_BOT_TOKEN` is set, and the service refuses to start if it is enabled without a token. The token is masked in error messages, including its URL-encoded form; the tests found that the first version of the masking missed the encoded form. Verified by 31 automated tests (the Telegram ones need no network) and manually with a real bot in a private chat: `/start`, an events question, a policy question and a booking request that the bot declines. A Telegram chat is not linked to a customer, so there are no bookings or other customer-specific tools. Rate limiting and a tool allowlist were added afterwards (T-066). Replies are plain text, so citation markers and `**bold**` appear literally. This update does not establish end-to-end readiness.
 
 Safety baseline (ADR 0008): `ai-agent-service` now limits how much each client can use the agent. A fixed-window rate limiter kept in memory allows 10 messages per minute per client (`agent.rate-limit`). The web chat answers `429` with `Retry-After`, and a Telegram chat gets a short message; neither calls the model, and `/start` and too-long messages are not counted. The model also only sees the tools on a deny-by-default allowlist (`agent.tools.public-tools`: `searchEvents` and `getEventDetails`), and the service refuses to start if the list contains a payment or refund tool. Verified by 53 automated tests, including wiring tests that check which tools the model can see; the limit has not yet been checked by hand against the real bot. Known limits: the limiter resets on restart, is not shared between instances, and the web key is the caller's TCP address, so clients behind the API gateway would share one counter. One allowlist is shared by both channels until customer tools (T-063) need per-channel lists. This update does not establish end-to-end readiness.
+
+
+
+
+### Inventory Service (`inventory-service`) — In Progress (T-020, T-021, T-025, T-022 Done)
+- **Implemented & Verified Manually:**
+  - Domain model (`Seat`, `SeatHold`, optimistic `@Version` locking) and Flyway migrations (`V1`, `V2`) (`T-020`, `T-021`).
+  - Idempotent seat provisioning (`POST /internal/events/{eventId}/seats`) (`T-025`).
+  - Natural-ordered seat queries and availability counts (`GET /api/events/{eventId}/seats`, `GET /api/events/{eventId}/availability`) (`T-022`).
+  - Seat status lookup, atomic all-or-nothing multi-seat hold creation, hold confirmation, and hold release (`POST /internal/holds/status`, `POST /internal/holds`, `POST /internal/holds/{bookingId}/confirm`, `DELETE /internal/holds/{bookingId}`) (`T-022`).
+- **Pending / Known Gaps:**
+  - `T-023`: Background hold expiry scheduler (`HoldExpiryScheduler`) not yet implemented.
+  - `T-026`: Catalog `PUBLISHED` event validation prior to hold creation not yet implemented.
+  - `T-024`: Read-only MCP tools not yet implemented.
+  - Verified manually against PostgreSQL; does not establish end-to-end readiness with `booking-service` or automated concurrency test coverage yet.
