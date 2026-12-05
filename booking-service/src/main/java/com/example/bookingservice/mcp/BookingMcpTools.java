@@ -1,6 +1,5 @@
 package com.example.bookingservice.mcp;
 
-import com.example.bookingservice.domain.Booking;
 import com.example.bookingservice.Exception.BookingNotFoundException;
 import com.example.bookingservice.service.BookingService;
 import org.springframework.ai.mcp.annotation.McpTool;
@@ -22,21 +21,23 @@ public class BookingMcpTools {
     @McpTool(
             name = "getMyBookings",
             description = "Get all bookings belonging to a customer")
-    public List<Booking> getMyBookings(
+    public List<BookingView> getMyBookings(
             @McpToolParam(description = "Customer UUID", required = true) UUID customerId
     ) {
-        return bookingService.getBookingsByCustomerId(customerId);
+        return bookingService.getBookingsByCustomerId(customerId).stream()
+                .map(BookingView::from)
+                .toList();
     }
 
     @McpTool(
             name = "getBookingStatus",
             description = "Get the status and details of a booking"
     )
-    public Booking getBookingStatus(
+    public BookingView getBookingStatus(
             @McpToolParam(description = "Booking UUID", required = true) UUID bookingId
     ) {
         try {
-            return bookingService.getBookingById(bookingId);
+            return BookingView.from(bookingService.getBookingById(bookingId));
         } catch (BookingNotFoundException exception) {
             throw new IllegalArgumentException(exception.getMessage());
         }
