@@ -7,6 +7,7 @@ import com.eventflow.inventory.dto.AvailabilityResponse;
 import com.eventflow.inventory.dto.ProvisionSeatsResponse;
 import com.eventflow.inventory.dto.SeatResponse;
 import com.eventflow.inventory.dto.SeatSpec;
+import com.eventflow.inventory.exception.SeatNotFoundException;
 import com.eventflow.inventory.repository.SeatRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -82,6 +83,20 @@ public class SeatService {
                 .sorted(NATURAL_SEAT_ORDER)
                 .map(SeatResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SeatResponse> getAvailableSeats(UUID eventId) {
+        return listSeats(eventId).stream()
+                .filter(seat -> seat.status() == SeatStatus.AVAILABLE)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public SeatResponse getSeatDetails(UUID seatId) {
+        Seat seat = seatRepository.findById(seatId)
+                .orElseThrow(() -> new SeatNotFoundException("Seat not found: " + seatId));
+        return SeatResponse.from(seat);
     }
 
     @Transactional(readOnly = true)
