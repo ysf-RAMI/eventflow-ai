@@ -14,6 +14,13 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000
 
 management:
   endpoints:
@@ -28,3 +35,6 @@ inventory:
   hold:
     duration: PT10M
     sweep-interval: PT30S
+
+catalog:
+  base-url: http://localhost:8081
