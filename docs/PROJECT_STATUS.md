@@ -91,17 +91,17 @@ Safety baseline (ADR 0008): `ai-agent-service` now limits how much each client c
 
 
 
-### Inventory Service (`inventory-service`) — In Progress (T-020, T-021, T-025, T-022 Done)
+### Inventory Service (`inventory-service`) — Core REST & Catalog Integration Complete (T-020, T-021, T-025, T-022, T-023, T-026)
 - **Implemented & Verified Manually:**
   - Domain model (`Seat`, `SeatHold`, optimistic `@Version` locking) and Flyway migrations (`V1`, `V2`) (`T-020`, `T-021`).
-  - Idempotent seat provisioning (`POST /internal/events/{eventId}/seats`) (`T-025`).
+  - Idempotent seat provisioning (`POST /internal/events/{eventId}/seats`) (`T-025`), verified end-to-end with `catalog-service` event publishing.
   - Natural-ordered seat queries and availability counts (`GET /api/events/{eventId}/seats`, `GET /api/events/{eventId}/availability`) (`T-022`).
   - Seat status lookup, atomic all-or-nothing multi-seat hold creation, hold confirmation, and hold release (`POST /internal/holds/status`, `POST /internal/holds`, `POST /internal/holds/{bookingId}/confirm`, `DELETE /internal/holds/{bookingId}`) (`T-022`).
-  - - **T-023 (Hold Expiry Scheduler):** Implemented `HoldExpiryScheduler` with `@EnableScheduling`, batch processing (`BATCH_LIMIT = 100`), `REQUIRES_NEW` per-hold transactions, and `PESSIMISTIC_WRITE` seat locking. Verified manually against local PostgreSQL; automated concurrency/expiry integration tests remain deferred.
+  - **Hold Expiry Scheduler (`T-023`):** Implemented `HoldExpiryScheduler` with `@EnableScheduling`, batch processing (`BATCH_LIMIT = 100`), `REQUIRES_NEW` per-hold transactions, and `PESSIMISTIC_WRITE` seat locking.
+  - **Published-Event Verification (`T-026`):** Implemented `CatalogClient` (Spring Cloud OpenFeign, `2000ms` connect timeout, `5000ms` read timeout, no retries) and isolated hold transaction execution into `SeatHoldTransactionService` so `GET /api/events/{eventId}` runs before opening a database transaction. Verified manually against live `catalog-service` (`200` on `PUBLISHED` events, `404` on `DRAFT` and unknown events, `503 Service Unavailable` when `catalog-service` is down with zero database writes).
 - **Pending / Known Gaps:**
-  - `T-026`: Catalog `PUBLISHED` event validation prior to hold creation not yet implemented.
-  - `T-024`: Read-only MCP tools not yet implemented.
-  - Verified manually against PostgreSQL; does not establish end-to-end readiness with `booking-service` or automated concurrency test coverage yet.
+  - `T-024`: Read-only MCP tools (`InventoryMcpTools`) not yet implemented.
+  - Verified manually against PostgreSQL and `catalog-service`; automated concurrency/integration tests and end-to-end verification with `booking-service` remain pending. This update does not establish end-to-end readiness.
 
 ## Booking MCP tools (T-035)
 

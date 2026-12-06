@@ -23,7 +23,7 @@ Health: http://localhost:8082/actuator/health
 ## Planned Java structure
 
 ```text
- domain/Seat.java
+domain/Seat.java
  domain/SeatStatus.java
  domain/SeatHold.java
  domain/HoldStatus.java
@@ -31,12 +31,16 @@ Health: http://localhost:8082/actuator/health
  repository/SeatHoldRepository.java
  service/SeatService.java
  service/SeatHoldService.java
+ service/SeatHoldTransactionService.java
  service/HoldExpiryScheduler.java
+ client/CatalogClient.java
+ client/CatalogEventResponse.java
  controller/rest/InventoryRestController.java
- controller/mcp/InventoryMcpTools.java
+ controller/mcp/InventoryMcpTools.java          (planned — T-024)
  dto/*.java (records)
- client/CatalogClient.java                 (planned)
-```
+ exception/GlobalExceptionHandler.java
+ 
+ ```
 
 MCP tools are read-only. Hold creation, confirmation, and release are called by Booking over internal REST. GraphQL is future scope.
 
@@ -76,15 +80,15 @@ simulates these calls until the Inventory REST service is available.
 
 
 
-| Method | Route | Caller | Status |
-|---|---|---|---|
+| Method | Route | Caller | Status       |
+|---|---|---|--------------|
 | `POST` | `/internal/events/{eventId}/seats` | Catalog | Implemented (T-025) |
 | `GET` | `/api/events/{eventId}/seats` | UI | Implemented (T-022) |
 | `GET` | `/api/events/{eventId}/availability` | UI | Implemented (T-022) |
-| `POST` | `/internal/holds/status` | Booking | Pending (T-022) |
-| `POST` | `/internal/holds` | Booking | Pending (T-022) |
-| `POST` | `/internal/holds/{bookingId}/confirm` | Booking | Pending (T-022) |
-| `DELETE` | `/internal/holds/{bookingId}` | Booking | Pending (T-022) |
+| `POST` | `/internal/holds/status` | Booking | Implemented (T-022) |
+| `POST` | `/internal/holds` | Booking | Implemented (T-022)     |
+| `POST` | `/internal/holds/{bookingId}/confirm` | Booking | Implemented (T-022) |
+| `DELETE` | `/internal/holds/{bookingId}` | Booking | Implemented (T-022) |
 
 
 ### Current Implementation Status
@@ -98,9 +102,9 @@ simulates these calls until the Inventory REST service is available.
 - `POST /internal/holds/{bookingId}/confirm` — Atomically transitions active, unexpired holds to `CONFIRMED` and seats to `SOLD` (`204 No Content`, idempotent on already-confirmed bookings, `409 Conflict` on expired or invalid holds, `404 Not Found` if unknown).
 - `DELETE /internal/holds/{bookingId}` — Idempotently releases active holds (`RELEASED`) and returns seats to `AVAILABLE` (`204 No Content`), leaving `CONFIRMED` holds and `SOLD` seats untouched.
 - **Hold Expiry Scheduler (`T-023`):** Periodically sweeps expired `ACTIVE` holds (`inventory.hold.sweep-interval`, default `PT30S`), transitions them to `EXPIRED`, and releases their seats back to `AVAILABLE` in isolated per-hold transactions using pessimistic seat locks. Verified manually against PostgreSQL (`eventflow-inventory-db`).
+- Catalog Published-Event Check (T-026): CatalogClient (@FeignClient) verifies PUBLISHED event status before opening a hold transaction; verified manually against live catalog-service (200 on published event, 404 on DRAFT and unknown events, 503 when catalog-service is stopped)
 
 
 ### Current Limitations & Pending Tasks
 - **Verified manually** against local PostgreSQL (`inventory_db` on port `5433`) via REST scripts and `psql` inspection; automated JUnit/Testcontainers integration tests are not yet added.
-- **T-026 (Pending):** Published-event validation against `catalog-service` before hold creation is not implemented yet (holds currently accept any provisioned `eventId`).
 - **T-024 (Pending):** Read-only MCP tools for `ai-agent-service` are not implemented yet.
