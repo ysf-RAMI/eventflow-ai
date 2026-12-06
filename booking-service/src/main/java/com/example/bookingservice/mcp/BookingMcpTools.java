@@ -22,7 +22,12 @@ public class BookingMcpTools {
 
     @McpTool(
             name = "getMyBookings",
-            description = "Get all bookings of the current customer. The customer is identified by the system")
+            description = "Get all bookings of the current customer. The customer is identified by the system",
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = true,
+                    destructiveHint = false,
+                    idempotentHint = true,
+                    openWorldHint = false))
     public List<BookingView> getMyBookings(McpMeta meta) {
         return bookingsOf(CallerIdentity.customerIdFrom(meta.get(CallerIdentity.CUSTOMER_ID_KEY)));
     }
@@ -35,7 +40,12 @@ public class BookingMcpTools {
 
     @McpTool(
             name = "getBookingStatus",
-            description = "Get the status and details of one of the current customer's bookings"
+            description = "Get the status and details of one of the current customer's bookings",
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = true,
+                    destructiveHint = false,
+                    idempotentHint = true,
+                    openWorldHint = false)
     )
     public BookingView getBookingStatus(
             @McpToolParam(description = "Booking UUID", required = true) UUID bookingId,
