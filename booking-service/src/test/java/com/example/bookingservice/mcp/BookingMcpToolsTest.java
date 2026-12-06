@@ -62,7 +62,7 @@ class BookingMcpToolsTest {
     void shouldReturnAViewOfOneBooking() {
         when(bookingService.getBookingById(bookingId)).thenReturn(booking());
 
-        BookingView result = tools.getBookingStatus(bookingId);
+        BookingView result = tools.bookingFor(bookingId, customerId);
 
         assertEquals(new BookingView(bookingId, BookingStatus.HELD, eventId, 5000L, holdExpiresAt), result);
     }
@@ -71,7 +71,23 @@ class BookingMcpToolsTest {
     void shouldReportAMissingBookingAsAnIllegalArgument() {
         when(bookingService.getBookingById(bookingId)).thenThrow(new BookingNotFoundException("Booking not found"));
 
-        assertThrows(IllegalArgumentException.class, () -> tools.getBookingStatus(bookingId));
+        assertThrows(IllegalArgumentException.class, () -> tools.bookingFor(bookingId, customerId));
+    }
+
+    @Test
+    void shouldAnswerNotFoundForSomeoneElsesBookingExactlyLikeAMissingOne() {
+        when(bookingService.getBookingById(bookingId)).thenReturn(booking());
+        UUID otherCustomer = UUID.randomUUID();
+        IllegalArgumentException denied =
+                assertThrows(IllegalArgumentException.class, () -> tools.bookingFor(bookingId, otherCustomer));
+
+        when(bookingService.getBookingById(bookingId))
+                .thenThrow(new BookingNotFoundException("Booking not found: " + bookingId));
+        IllegalArgumentException missing =
+                assertThrows(IllegalArgumentException.class, () -> tools.bookingFor(bookingId, customerId));
+
+        assertEquals(missing.getMessage(), denied.getMessage());
+        assertEquals("Booking not found", denied.getMessage());
     }
 
     @Test
