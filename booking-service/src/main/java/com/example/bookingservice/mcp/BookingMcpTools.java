@@ -1,8 +1,9 @@
 package com.example.bookingservice.mcp;
 
-import com.example.bookingservice.domain.Booking;
 import com.example.bookingservice.Exception.BookingNotFoundException;
+import com.example.bookingservice.domain.Booking;
 import com.example.bookingservice.service.BookingService;
+import org.springframework.ai.mcp.annotation.McpMeta;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
@@ -21,25 +22,53 @@ public class BookingMcpTools {
 
     @McpTool(
             name = "getMyBookings",
-            description = "Get all bookings belonging to a customer")
-    public List<Booking> getMyBookings(
-            @McpToolParam(description = "Customer UUID", required = true) UUID customerId
-    ) {
-        return bookingService.getBookingsByCustomerId(customerId);
+            description = "Get all bookings of the current customer. The customer is identified by the system",
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = true,
+                    destructiveHint = false,
+                    idempotentHint = true,
+                    openWorldHint = false))
+    public List<BookingView> getMyBookings(McpMeta meta) {
+        return bookingsOf(CallerIdentity.customerIdFrom(meta.get(CallerIdentity.CUSTOMER_ID_KEY)));
+    }
+
+    List<BookingView> bookingsOf(UUID customerId) {
+        return bookingService.getBookingsByCustomerId(customerId).stream()
+                .map(BookingView::from)
+                .toList();
     }
 
     @McpTool(
             name = "getBookingStatus",
-            description = "Get the status and details of a booking"
+            description = "Get the status and details of one of the current customer's bookings",
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = true,
+                    destructiveHint = false,
+                    idempotentHint = true,
+                    openWorldHint = false)
     )
-    public Booking getBookingStatus(
-            @McpToolParam(description = "Booking UUID", required = true) UUID bookingId
+    public BookingView getBookingStatus(
+            @McpToolParam(description = "Booking UUID", required = true) UUID bookingId,
+            McpMeta meta
     ) {
+        return bookingFor(bookingId, CallerIdentity.customerIdFrom(meta.get(CallerIdentity.CUSTOMER_ID_KEY)));
+    }
+
+    BookingView bookingFor(UUID bookingId, UUID customerId) {
+        Booking booking;
         try {
-            return bookingService.getBookingById(bookingId);
+            booking = bookingService.getBookingById(bookingId);
         } catch (BookingNotFoundException exception) {
-            throw new IllegalArgumentException(exception.getMessage());
+            throw notFound();
         }
+        if (!customerId.equals(booking.getCustomerId())) {
+            throw notFound();
+        }
+        return BookingView.from(booking);
+    }
+
+    private static IllegalArgumentException notFound() {
+        return new IllegalArgumentException("Booking not found");
     }
 
 }
