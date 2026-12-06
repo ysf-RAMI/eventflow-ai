@@ -85,10 +85,10 @@ cd booking-service
 
 On Windows, use `mvnw.cmd spring-boot:run`.
 
-- API base URL: http://localhost:8081
-- Swagger UI: http://localhost:8081/swagger-ui.html
-- OpenAPI JSON: http://localhost:8081/v3/api-docs
-- H2 console: http://localhost:8081/h2-console
+- API base URL: http://localhost:8083
+- Swagger UI: http://localhost:8083/swagger-ui.html
+- OpenAPI JSON: http://localhost:8083/v3/api-docs
+- H2 console: http://localhost:8083/h2-console
 
 The local service uses a file-backed H2 database at `./data/bookingdb`, Spring profiles,
 and temporary local Inventory and Payment clients. The production target remains
