@@ -21,13 +21,18 @@ The endpoint has no authentication until T-050. It exposes the same public data 
 - `checkSeatAvailability(eventId, seatIds)`
 - `getSeatDetails(seatId)`
 
-## Booking MCP tools — authenticated customer context
+## Booking MCP tools — customer identity from the backend (ADR 0009)
 
-- `getMyBookings(customerId)` — returns only bookings belonging to the specified customer.
-- `getBookingStatus(bookingId)` — reads one booking and validates that it exists.
+Implemented in `booking-service` (T-035) as `BookingMcpTools`, served over Streamable HTTP at `http://localhost:8083/mcp`.
 
-The local Booking implementation currently exposes these tools through Spring AI at
-`POST /mcp`. The `createBooking`, `payBooking`, and confirmation operations remain REST-only.
+- `getMyBookings()` — no parameters. Returns the bookings of the current customer.
+- `getBookingStatus(bookingId)` — returns one booking of the current customer.
+
+The current customer is not a tool parameter. It is read from the MCP request metadata (`_meta.customerId`), which the agent fills from a verified identity. A call without it, or with a `customerId` only in the arguments, is an error. A booking that belongs to someone else is reported as `Booking not found`, exactly like a missing one. Both tools return a view (`id`, `status`, `eventId`, `totalCents`, `holdExpiresAt`) instead of the entity, and both are marked read-only.
+
+Until service authentication exists (T-050), anyone who can reach `/mcp` can claim any identity, so this endpoint is for trusted local development only. The agent does not offer these tools to the model on any channel yet, because no channel has a verified customer identity (ADR 0009).
+
+The `createBooking`, `payBooking`, and confirmation operations remain REST-only.
 
 ## AI Agent Service as MCP client
 
