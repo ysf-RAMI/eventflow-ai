@@ -65,4 +65,15 @@ public class GlobalExceptionHandler {
         problem.setTitle("Seat Hold Conflict");
         return problem;
     }
+
+
+    @ExceptionHandler(CatalogUnavailableException.class)
+    public ProblemDetail handleCatalogUnavailable(CatalogUnavailableException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                ex.getMessage()
+        );
+        problem.setTitle("Catalog Service Unavailable");
+        return problem;
+    }
 }
