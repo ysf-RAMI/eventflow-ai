@@ -91,17 +91,20 @@ Safety baseline (ADR 0008): `ai-agent-service` now limits how much each client c
 
 
 
-### Inventory Service (`inventory-service`) — Core REST & Catalog Integration Complete (T-020, T-021, T-025, T-022, T-023, T-026)
-- **Implemented & Verified Manually:**
-  - Domain model (`Seat`, `SeatHold`, optimistic `@Version` locking) and Flyway migrations (`V1`, `V2`) (`T-020`, `T-021`).
-  - Idempotent seat provisioning (`POST /internal/events/{eventId}/seats`) (`T-025`), verified end-to-end with `catalog-service` event publishing.
-  - Natural-ordered seat queries and availability counts (`GET /api/events/{eventId}/seats`, `GET /api/events/{eventId}/availability`) (`T-022`).
-  - Seat status lookup, atomic all-or-nothing multi-seat hold creation, hold confirmation, and hold release (`POST /internal/holds/status`, `POST /internal/holds`, `POST /internal/holds/{bookingId}/confirm`, `DELETE /internal/holds/{bookingId}`) (`T-022`).
-  - **Hold Expiry Scheduler (`T-023`):** Implemented `HoldExpiryScheduler` with `@EnableScheduling`, batch processing (`BATCH_LIMIT = 100`), `REQUIRES_NEW` per-hold transactions, and `PESSIMISTIC_WRITE` seat locking.
-  - **Published-Event Verification (`T-026`):** Implemented `CatalogClient` (Spring Cloud OpenFeign, `2000ms` connect timeout, `5000ms` read timeout, no retries) and isolated hold transaction execution into `SeatHoldTransactionService` so `GET /api/events/{eventId}` runs before opening a database transaction. Verified manually against live `catalog-service` (`200` on `PUBLISHED` events, `404` on `DRAFT` and unknown events, `503 Service Unavailable` when `catalog-service` is down with zero database writes).
-- **Pending / Known Gaps:**
-  - `T-024`: Read-only MCP tools (`InventoryMcpTools`) not yet implemented.
-  - Verified manually against PostgreSQL and `catalog-service`; automated concurrency/integration tests and end-to-end verification with `booking-service` remain pending. This update does not establish end-to-end readiness.
+### `inventory-service` (Port `8082`) — Implemented (Manually Verified)
+
+All planned backlog tasks for `inventory-service` (**T-020** through **T-026**) have been implemented and merged:
+
+- **T-020 & T-021 (Database & Domain):** PostgreSQL schema (`event_seat`, `seat_hold` with partial unique active-hold index) managed by Flyway (`V1`, `V2`); `Seat` and `SeatHold` domain state machines verified via `SeatTest`.
+- **T-025 (Seat Provisioning):** `POST /internal/events/{eventId}/seats` implemented idempotently (`201` / `200`) and verified manually with PostgreSQL and `catalog-service` publish.
+- **T-022 (Seat Queries & Hold Lifecycle):** `GET /api/events/{eventId}/seats`, `GET /api/events/{eventId}/availability`, `POST /internal/holds/status`, `POST /internal/holds`, `POST /internal/holds/{bookingId}/confirm`, and `DELETE /internal/holds/{bookingId}` implemented with pessimistic row locking (`ORDER BY id`) and verified manually against PostgreSQL.
+- **T-023 (Automated Hold Expiry):** `HoldExpiryScheduler` (`@Scheduled`, default `PT10M` hold duration, `PT30S` sweep interval) implemented and verified manually against PostgreSQL.
+- **T-026 (Published-Event Verification):** `CatalogClient` (Spring Cloud OpenFeign) checks `GET /api/events/{eventId}` outside the hold transaction; verified manually (`200` for `PUBLISHED`, `404` for `DRAFT`/unknown, `503` when Catalog is unavailable).
+- **T-024 (Read-Only MCP Tools):** `InventoryMcpTools` exposes `getAvailableSeats`, `checkSeatAvailability`, and `getSeatDetails` over Streamable HTTP at `/mcp` (`readOnlyHint = true`, no mutating tools); verified manually via JSON-RPC `initialize`, `tools/list`, and `tools/call`.
+
+**Remaining Gaps:**
+- Automated integration and concurrency tests (Testcontainers) are deferred.
+- Not yet tested end-to-end against `booking-service` or `ai-agent-service`; current manual checks do not establish end-to-end readiness.
 
 ## Booking MCP tools (T-035)
 
