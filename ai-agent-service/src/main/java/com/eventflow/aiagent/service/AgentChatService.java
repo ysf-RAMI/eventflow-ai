@@ -1,13 +1,17 @@
 package com.eventflow.aiagent.service;
 
+import com.eventflow.aiagent.config.ChatClientConfig;
 import com.eventflow.aiagent.dto.ChatResponse;
 import com.eventflow.aiagent.exception.AgentUnavailableException;
+import com.eventflow.aiagent.tools.CustomerTools;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,19 +33,38 @@ public class AgentChatService {
     private static final int MAX_EXCERPTS = 3;
     private static final Pattern CITATION = Pattern.compile("\\[(\\d{1,2})]");
 
+    static final String CUSTOMER_ID_KEY = "customerId";
+
     private final ChatClient chatClient;
     private final VectorStore vectorStore;
     private final double similarityThreshold;
+    private final CustomerTools customerTools;
 
+    public AgentChatService(ChatClient chatClient, VectorStore vectorStore, double similarityThreshold) {
+        this(chatClient, vectorStore, similarityThreshold, new CustomerTools(() -> new ToolCallback[0]));
+    }
+
+    @Autowired
     public AgentChatService(ChatClient chatClient,
                             VectorStore vectorStore,
-                            @Value("${agent.rag.similarity-threshold:0.45}") double similarityThreshold) {
+                            @Value("${agent.rag.similarity-threshold:0.45}") double similarityThreshold,
+                            CustomerTools customerTools) {
         this.chatClient = chatClient;
         this.vectorStore = vectorStore;
         this.similarityThreshold = similarityThreshold;
+        this.customerTools = customerTools;
     }
 
     public ChatResponse chat(String message) {
+        return chat(message, null);
+    }
+
+    /**
+     * @param customerId the customer verified by the backend, or null. Only a non-null id
+     *                   makes the customer tools available, and it travels as call metadata,
+     *                   never as text the model can write (ADR 0009).
+     */
+    public ChatResponse chat(String message, UUID customerId) {
         try {
             List<Document> excerpts = vectorStore.similaritySearch(SearchRequest.builder()
                     .query(message)
@@ -50,11 +74,18 @@ public class AgentChatService {
             log.info("Policy search found {} excerpts, scores={}",
                     excerpts.size(), excerpts.stream().map(Document::getScore).toList());
 
-            String content = chatClient.prompt()
-                    .system(s -> s.param("today", LocalDate.now().toString()))
-                    .user(withExcerpts(message, excerpts))
-                    .call()
-                    .content();
+            String today = LocalDate.now().toString();
+            boolean asCustomer = customerId != null && !customerTools.isEmpty();
+            ChatClient.ChatClientRequestSpec request = chatClient.prompt();
+            request = asCustomer
+                    ? request.system(s -> s.text(ChatClientConfig.CUSTOMER_SYSTEM_PROMPT).param("today", today))
+                    : request.system(s -> s.param("today", today));
+            request = request.user(withExcerpts(message, excerpts));
+            if (asCustomer) {
+                request = request.toolCallbacks(java.util.List.of(customerTools.callbacks()))
+                        .toolContext(Map.of(CUSTOMER_ID_KEY, customerId.toString()));
+            }
+            String content = request.call().content();
             String reply = content == null ? "" : content;
             return new ChatResponse(reply, citedSources(reply, excerpts));
         } catch (RuntimeException ex) {
@@ -75,7 +106,6 @@ public class AgentChatService {
         return text.append("Customer question: ").append(message).toString();
     }
 
-    /** Only the excerpts the reply cites, as [n]; numbers that match no excerpt are ignored. */
     static List<ChatResponse.Source> citedSources(String reply, List<Document> excerpts) {
         Set<Integer> numbers = new TreeSet<>();
         Matcher matcher = CITATION.matcher(reply);
