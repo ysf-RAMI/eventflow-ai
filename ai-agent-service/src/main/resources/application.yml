@@ -32,6 +32,9 @@ spring:
             catalog:
               url: ${CATALOG_MCP_URL:http://localhost:8081}
               endpoint: /mcp
+            inventory:
+              url: ${INVENTORY_MCP_URL:http://localhost:8082}
+              endpoint: /mcp
   http:
     clients:
       connect-timeout: 2s
@@ -59,6 +62,9 @@ agent:
     public-tools:
       - searchEvents
       - getEventDetails
+      - getAvailableSeats
+      - checkSeatAvailability
+      - getSeatDetails
     customer-tools:
       - getMyBookings
       - getBookingStatus

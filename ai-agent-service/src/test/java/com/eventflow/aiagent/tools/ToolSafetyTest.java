@@ -15,9 +15,10 @@ import static org.mockito.Mockito.when;
 
 class ToolSafetyTest {
 
-    /** Everything an MCP server could offer, including tools that must never reach the model. */
     private static final List<String> OFFERED_BY_SERVERS = List.of(
             "searchEvents", "getEventDetails",
+            "getAvailableSeats", "checkSeatAvailability", "getSeatDetails",
+            "createSeatHold", "releaseSeatHold",
             "createBooking", "getBooking", "cancelBooking",
             "payBooking", "confirmPayment", "simulatePayment", "refundBooking",
             "listAllCustomers");
@@ -57,9 +58,10 @@ class ToolSafetyTest {
     }
 
     @Test
-    void shouldShipAnApplicationYmlThatExposesOnlyThePublicCatalogTools() {
+    void shouldShipAnApplicationYmlThatExposesOnlyThePublicReadTools() {
         runner.withInitializer(new ConfigDataApplicationContextInitializer()).run(context ->
                 assertThat(visibleTo(context.getBean(McpToolFilter.class)))
-                        .containsExactly("searchEvents", "getEventDetails"));
+                        .containsExactly("searchEvents", "getEventDetails",
+                                "getAvailableSeats", "checkSeatAvailability", "getSeatDetails"));
     }
 }

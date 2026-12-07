@@ -36,7 +36,7 @@ The `createBooking`, `payBooking`, and confirmation operations remain REST-only.
 
 ## AI Agent Service as MCP client
 
-The AI Agent Service (T-062) is the MCP client. It connects to the Catalog server at `http://localhost:8081/mcp` (override with `CATALOG_MCP_URL`) and gives its chat client exactly the two Catalog tools, `searchEvents` and `getEventDetails`. A test checks that no other tool is registered. Connections to Inventory and Booking arrive with T-063; until then the agent has no access to seats or bookings. The tool allowlist for all services is T-066.
+The AI Agent Service (T-062) is the MCP client. It connects to the Catalog server at `http://localhost:8081/mcp` (override with `CATALOG_MCP_URL`) and to the Inventory server at `http://localhost:8082/mcp` (override with `INVENTORY_MCP_URL`). Its chat client gets exactly five public tools: `searchEvents` and `getEventDetails` from Catalog, and `getAvailableSeats`, `checkSeatAvailability` and `getSeatDetails` from Inventory. They are the tools on `agent.tools.public-tools`, and a test checks that no other tool is visible to the model. `getAvailableSeats` returns every available seat of an event, so the system prompt tells the model to summarise long lists. The Booking connection comes with the rest of T-063 (customer tools, ADR 0009); until then the agent has no access to bookings.
 
 ## Prohibited tools
 

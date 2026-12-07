@@ -47,3 +47,7 @@ The agent is reachable from the web chat and from a public Telegram bot. Anyone 
 The tool allowlist now has two lists. `agent.tools.public-tools` is the only list the default tools and the MCP filter use. `agent.tools.customer-tools` holds tools that act for one customer and are offered only through `chat(message, customerId)`. The startup checks still apply to both lists: a payment tool on either list stops the service, and so does a tool that is on both.
 
 Known limit: the customer tools are reached through `toolCallbacks(List)` on the request. Spring AI 2.0.2 marks that family of methods as deprecated for removal, so it needs a second look on the next Spring AI upgrade. The live test and the unit test that checks the method name will fail if the call changes.
+
+## Inventory tools (T-063)
+
+The three Inventory read tools (`getAvailableSeats`, `checkSeatAvailability`, `getSeatDetails`) are on `agent.tools.public-tools`: they are read-only, expose data that Inventory already serves publicly over REST, and take no customer identity. Inventory's hold operations are not offered to the model, so creating a hold still goes through Booking. Until service authentication exists (T-050), Inventory's `/mcp` endpoint is open like Catalog's and is for trusted local development only. Known limit: `getAvailableSeats` is unbounded, so the prompt asks the model to summarise long lists.

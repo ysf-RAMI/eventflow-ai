@@ -18,14 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
-/**
- * Needs the Catalog service on port 8081 and a Groq key, so it is skipped when Catalog is not running.
- */
-@EnabledIf("catalogIsRunning")
+@EnabledIf("serversAreRunning")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class CatalogToolsIntegrationTest {
 
     private static final String CATALOG_URL = "http://localhost:8081";
+    private static final String INVENTORY_URL = "http://localhost:8082";
 
     @LocalServerPort
     private int port;
@@ -33,23 +31,29 @@ class CatalogToolsIntegrationTest {
     @Autowired
     private ToolCallbackProvider tools;
 
-    static boolean catalogIsRunning() {
+    static boolean serversAreRunning() {
+        return isUp(CATALOG_URL) && isUp(INVENTORY_URL);
+    }
+
+    private static boolean isUp(String baseUrl) {
         try {
-            return RestAssured.given().baseUri(CATALOG_URL).when().get("/actuator/health").statusCode() == 200;
+            return RestAssured.given().baseUri(baseUrl).when().get("/actuator/health").statusCode() == 200;
         } catch (Exception ex) {
             return false;
         }
     }
 
     @Test
-    void shouldExposeOnlyTheTwoReadOnlyCatalogTools() {
+    void shouldExposeOnlyTheFivePublicReadTools() {
         List<String> names = Arrays.stream(tools.getToolCallbacks())
                 .map(tool -> tool.getToolDefinition().name())
                 .toList();
 
-        assertEquals(2, names.size(), "Unexpected tools: " + names);
-        assertTrue(names.stream().anyMatch(name -> name.endsWith("searchEvents")), names.toString());
-        assertTrue(names.stream().anyMatch(name -> name.endsWith("getEventDetails")), names.toString());
+        assertEquals(5, names.size(), "Unexpected tools: " + names);
+        for (String expected : List.of("searchEvents", "getEventDetails",
+                "getAvailableSeats", "checkSeatAvailability", "getSeatDetails")) {
+            assertTrue(names.stream().anyMatch(name -> name.endsWith(expected)), expected + " missing from " + names);
+        }
     }
 
     @Test

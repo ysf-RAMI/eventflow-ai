@@ -43,7 +43,7 @@ Response `200`: `{ "reply": "...", "sources": [ { "number": 1, "source": "seat-h
 | Message is blank or longer than 2000 characters | `400` |
 | The language model is unavailable, times out or rejects the call | `503` with an RFC 7807 body |
 
-The endpoint keeps no conversation history and has no authentication yet (T-050). Since T-062 the model can look up published events through Catalog's MCP tools `searchEvents` and `getEventDetails`; it has no access to seats or bookings yet and cannot book or pay. The system prompt includes today's date and tells the model not to invent events. Architecture: REST controller, `AgentChatService`, Spring AI `ChatClient` with the MCP tool callbacks.
+The endpoint keeps no conversation history and has no authentication yet (T-050). Since T-062 the model can look up published events through Catalog's MCP tools `searchEvents` and `getEventDetails`, and it can check seat availability through Inventory's `getAvailableSeats`, `checkSeatAvailability` and `getSeatDetails`; it has no access to bookings yet and cannot book or pay. The system prompt includes today's date and tells the model not to invent events. Architecture: REST controller, `AgentChatService`, Spring AI `ChatClient` with the MCP tool callbacks.
 
 ## Policy documents (RAG)
 
@@ -96,10 +96,10 @@ Thirty-one tests, in `ChatApiIntegrationTest`, `ChatApiErrorHandlingTest`, `Cata
 - a blank message returns `400`,
 - a message over 2000 characters returns `400`,
 - a simulated model failure returns `503` (the service is mocked, no Groq call),
-- exactly the two Catalog tools are registered (`searchEvents`, `getEventDetails`),
+- exactly the five public tools are registered (`searchEvents` and `getEventDetails` from Catalog, `getAvailableSeats`, `checkSeatAvailability` and `getSeatDetails` from Inventory),
 - asking for the published events returns a reply that mentions a real Catalog event (**real Groq call**).
 
-The last two tests need Catalog running on port 8081 with at least one published event; they are skipped when Catalog is not reachable. `ChatApiIntegrationTest` turns the MCP client off, so it does not need Catalog.
+The last two tests need Catalog (port 8081, with at least one published event) and Inventory (port 8082) running; they are skipped when either is not reachable. `InventoryLiveToolsTest` has the same condition and calls the Inventory tools directly, without Groq. `ChatApiIntegrationTest` turns the MCP client off, so it does not need Catalog.
 
 The RAG tests: chunk splitting, stable ids and the real policy files (`PolicyDocumentIngestorTest`, no Spring), citation extraction and prompt building (`AgentChatServiceTest`, no Spring), and `PolicyQuestionIntegrationTest`, which checks that chunks are stored at startup, that ingesting twice does not duplicate them, and that "How long does a seat hold last?" gets an answer mentioning 10 that cites `seat-holds.md` (**real Groq call**, needs `ai_db` and the embedding model).
 
@@ -119,7 +119,9 @@ Implemented (T-065): policy documents, local embeddings, the `vector_store` tabl
 
 Implemented (T-064): the Telegram channel (client, polling loop, handler) and its tests.
 
-Pending: Inventory and Booking tools (T-063), safety checks (T-066).
+Implemented (T-063, Inventory part): the connection to Inventory (`INVENTORY_MCP_URL`) and its three read-only seat tools.
+
+Pending: Booking tools (T-063).
 
 ## Safety limits
 
@@ -129,7 +131,7 @@ See ADR 0008. The model is not the security boundary: the backend decides what i
 | --- | --- | --- |
 | `agent.rate-limit.max-requests` | `10` | Chat messages allowed per client in one window |
 | `agent.rate-limit.window` | `1m` | Length of the window |
-| `agent.tools.public-tools` | `searchEvents`, `getEventDetails` | The only tools the model can use. An empty list means none |
+| `agent.tools.public-tools` | `searchEvents`, `getEventDetails`, `getAvailableSeats`, `checkSeatAvailability`, `getSeatDetails` | The only tools the model can use. An empty list means none |
 
 - The web chat answers `429` with a `Retry-After` header. A Telegram chat gets a short message. Neither calls the model.
 - The service will not start if `agent.tools.public-tools` contains `payBooking`, `confirmPayment`,
