@@ -41,3 +41,9 @@ The agent is reachable from the web chat and from a public Telegram bot. Anyone 
   trusted-proxy setting when the agent is exposed through the gateway.
 - One allowlist is shared by Telegram and the web chat. It becomes per channel when the first customer-specific
   tool is added (T-063).
+
+## Consequences of customer tools (T-063)
+
+The tool allowlist now has two lists. `agent.tools.public-tools` is the only list the default tools and the MCP filter use. `agent.tools.customer-tools` holds tools that act for one customer and are offered only through `chat(message, customerId)`. The startup checks still apply to both lists: a payment tool on either list stops the service, and so does a tool that is on both.
+
+Known limit: the customer tools are reached through `toolCallbacks(List)` on the request. Spring AI 2.0.2 marks that family of methods as deprecated for removal, so it needs a second look on the next Spring AI upgrade. The live test and the unit test that checks the method name will fail if the call changes.

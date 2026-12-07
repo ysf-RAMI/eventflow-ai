@@ -145,3 +145,15 @@ start the real bot and can take a message meant for a running app:
 set -a; source .env; set +a
 TELEGRAM_ENABLED=false mvn test
 ```
+
+## Customer tools (T-063)
+
+Some tools act for one customer, for example `getMyBookings` and `getBookingStatus` on the Booking MCP server. They are handled separately from the public tools (ADR 0009):
+
+- `agent.tools.customer-tools` lists them. It is a separate list from `agent.tools.public-tools`. The service refuses to start if a tool is on both lists or if a payment tool is on either.
+- The `booking` Spring profile connects the agent to Booking (`BOOKING_MCP_URL`, default `http://localhost:8083`). Without the profile nothing changes. Start it with `SPRING_PROFILES_ACTIVE=booking` while Booking is running.
+- The customer tools are held by `CustomerTools`, which is deliberately not a `ToolCallbackProvider` bean. The default ChatClient never offers them.
+- `AgentChatService.chat(message, customerId)` offers them, and only when the id is not null. The id travels as call metadata (`_meta.customerId`), never as text the model can write. `chat(message)` is the public path.
+- No channel can verify a customer yet, so web chat and Telegram call `chat(message)` and the customer tools stay unreachable from them.
+
+`BookingLiveToolsTest` checks the live connection. It needs Catalog on 8081 and Booking on 8083 and skips itself otherwise.

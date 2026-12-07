@@ -46,3 +46,12 @@ The AI Agent Service (T-062) is the MCP client. It connects to the Catalog serve
 - No cancellation of confirmed bookings until cancellation rules are defined.
 
 The agent must run under the authenticated user's identity. Tool parameters and model output are untrusted; authorization and business validation are performed by the backend. MCP server handlers are components/tools, not ordinary Spring MVC `@RestController` endpoints.
+
+## Agent as a client of Booking (T-063)
+
+The AI Agent connects to the Booking MCP server on port 8083 over the same legacy STREAMABLE protocol as Catalog, only when the `booking` profile is active.
+
+- Booking tools are hidden from the agent's default tools. Only the tools on `agent.tools.customer-tools` are offered, and only on a request with a verified customer identity.
+- The agent sends the customer id as `_meta.customerId` on the tool call. Booking takes the identity only from there and ignores any id in the tool arguments (ADR 0009).
+- A call without an identity must be refused by Booking.
+- Booking MCP is trusted for local development only until service authentication exists (T-050).
