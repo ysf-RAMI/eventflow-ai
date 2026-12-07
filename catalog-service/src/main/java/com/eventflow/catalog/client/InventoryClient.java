@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.UUID;
 
-@FeignClient(name = "inventory", url = "${inventory.base-url}")
+@FeignClient(name = "inventory-service")
 public interface InventoryClient {
 
     @PostMapping("/internal/events/{eventId}/seats")

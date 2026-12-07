@@ -10,10 +10,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-@FeignClient(
-        name = "inventory-service",
-        url = "${inventory-service.url:http://localhost:8082}"
-)
+@FeignClient(name = "inventory-service")
 public interface InventoryServiceRestClient {
 
     @PostMapping("/internal/holds/status")

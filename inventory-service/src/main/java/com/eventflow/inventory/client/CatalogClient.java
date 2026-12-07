@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.UUID;
 
-@FeignClient(name = "catalog-service", url = "${catalog.base-url}")
+@FeignClient(name = "catalog-service")
 public interface CatalogClient {
 
     @GetMapping("/api/events/{eventId}")
