@@ -1,92 +1,308 @@
+x-app-healthcheck: &app-healthcheck
+  test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$${SERVER_PORT}/actuator/health"]
+  interval: 10s
+  timeout: 5s
+  retries: 20
+  start_period: 60s
+
+x-app-environment: &app-environment
+  CONFIG_SERVER_URL: http://config-server:8888
+  EUREKA_URL: http://discovery-service:8761/eureka/
+  KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/eventflow
+  KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/eventflow/protocol/openid-connect/certs
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/realms/eventflow
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/eventflow/protocol/openid-connect/certs
+
 services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3
+    container_name: eventflow-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me-local}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:8180
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./keycloak/realm-eventflow.json:/opt/keycloak/data/import/realm-eventflow.json:ro
+      - keycloak-data:/opt/keycloak/data
+
   catalog-db:
     image: postgres:16-alpine
     container_name: eventflow-catalog-db
     environment:
       POSTGRES_DB: catalog_db
-      POSTGRES_USER: eventflow
-      POSTGRES_PASSWORD: eventflow_dev
+      POSTGRES_USER: ${EVENTFLOW_DB_USER:-eventflow}
+      POSTGRES_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${CATALOG_DB_PORT:-15432}:5432"
     volumes:
       - catalog-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U eventflow -d catalog_db"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 5s
 
   inventory-db:
     image: postgres:16-alpine
     container_name: eventflow-inventory-db
     environment:
       POSTGRES_DB: inventory_db
-      POSTGRES_USER: eventflow
-      POSTGRES_PASSWORD: eventflow_dev
+      POSTGRES_USER: ${EVENTFLOW_DB_USER:-eventflow}
+      POSTGRES_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:${INVENTORY_DB_PORT:-15433}:5432"
     volumes:
       - inventory-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U eventflow -d inventory_db"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 5s
 
   booking-db:
     image: postgres:16-alpine
     container_name: eventflow-booking-db
     environment:
       POSTGRES_DB: booking_db
-      POSTGRES_USER: eventflow
-      POSTGRES_PASSWORD: eventflow_dev
+      POSTGRES_USER: ${EVENTFLOW_DB_USER:-eventflow}
+      POSTGRES_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:${BOOKING_DB_PORT:-15434}:5432"
     volumes:
       - booking-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U eventflow -d booking_db"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 5s
 
   payment-db:
     image: postgres:16-alpine
     container_name: eventflow-payment-db
     environment:
       POSTGRES_DB: payment_db
-      POSTGRES_USER: eventflow
-      POSTGRES_PASSWORD: eventflow_dev
+      POSTGRES_USER: ${EVENTFLOW_DB_USER:-eventflow}
+      POSTGRES_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
     ports:
-      - "5435:5432"
+      - "127.0.0.1:${PAYMENT_DB_PORT:-15435}:5432"
     volumes:
       - payment-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U eventflow -d payment_db"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 5s
 
   ai-db:
     image: pgvector/pgvector:pg16
     container_name: eventflow-ai-db
+    profiles: ["ai"]
     environment:
       POSTGRES_DB: ai_db
-      POSTGRES_USER: eventflow
-      POSTGRES_PASSWORD: eventflow_dev
+      POSTGRES_USER: ${EVENTFLOW_DB_USER:-eventflow}
+      POSTGRES_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
     ports:
-      - "5436:5432"
+      - "127.0.0.1:${AI_DB_PORT:-15436}:5432"
     volumes:
       - ai-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U eventflow -d ai_db"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 5s
+
+  discovery-service:
+    image: eventflow/discovery-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: discovery-service
+    container_name: eventflow-discovery-service
+    environment:
+      SERVER_PORT: "8761"
+    ports:
+      - "127.0.0.1:${DISCOVERY_PORT:-8761}:8761"
+    healthcheck: *app-healthcheck
+
+  config-server:
+    image: eventflow/config-server:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: config-server
+    container_name: eventflow-config-server
+    environment:
+      <<: *app-environment
+      SERVER_PORT: "8888"
+    ports:
+      - "127.0.0.1:${CONFIG_SERVER_PORT:-8888}:8888"
+    volumes:
+      - ./config-repo:/app/config-repo:ro
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+    healthcheck: *app-healthcheck
+
+  catalog-service:
+    image: eventflow/catalog-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: catalog-service
+    container_name: eventflow-catalog-service
+    environment:
+      <<: *app-environment
+      SERVER_PORT: "8081"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://catalog-db:5432/catalog_db
+      SPRING_DATASOURCE_USERNAME: ${EVENTFLOW_DB_USER:-eventflow}
+      SPRING_DATASOURCE_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    healthcheck: *app-healthcheck
+
+  inventory-service:
+    image: eventflow/inventory-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: inventory-service
+    container_name: eventflow-inventory-service
+    environment:
+      <<: *app-environment
+      SERVER_PORT: "8082"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory_db
+      SPRING_DATASOURCE_USERNAME: ${EVENTFLOW_DB_USER:-eventflow}
+      SPRING_DATASOURCE_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
+    depends_on:
+      inventory-db:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    healthcheck: *app-healthcheck
+
+  payment-service:
+    image: eventflow/payment-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: payment-service
+    container_name: eventflow-payment-service
+    environment:
+      <<: *app-environment
+      SERVER_PORT: "8084"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://payment-db:5432/payment_db
+      SPRING_DATASOURCE_USERNAME: ${EVENTFLOW_DB_USER:-eventflow}
+      SPRING_DATASOURCE_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
+    depends_on:
+      payment-db:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    healthcheck: *app-healthcheck
+
+  booking-service:
+    image: eventflow/booking-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: booking-service
+    container_name: eventflow-booking-service
+    environment:
+      <<: *app-environment
+      SERVER_PORT: "8083"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://booking-db:5432/booking_db
+      SPRING_DATASOURCE_USERNAME: ${EVENTFLOW_DB_USER:-eventflow}
+      SPRING_DATASOURCE_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
+    depends_on:
+      booking-db:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    healthcheck: *app-healthcheck
+
+  api-gateway:
+    image: eventflow/api-gateway:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: api-gateway
+    container_name: eventflow-api-gateway
+    environment:
+      <<: *app-environment
+      SERVER_PORT: "8080"
+      SPRINGDOC_SWAGGER_UI_OAUTH_CLIENT_ID: eventflow-swagger
+      SPRINGDOC_SWAGGER_UI_OAUTH_USE_PKCE_WITH_AUTHORIZATION_CODE_GRANT: "true"
+      SPRINGDOC_SWAGGER_UI_OAUTH_SCOPES: openid,profile,email
+    ports:
+      - "127.0.0.1:${API_GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    healthcheck: *app-healthcheck
+
+  ai-agent-service:
+    image: eventflow/ai-agent-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: ai-agent-service
+    container_name: eventflow-ai-agent-service
+    profiles: ["ai"]
+    environment:
+      <<: *app-environment
+      SERVER_PORT: "8085"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://ai-db:5432/ai_db
+      SPRING_DATASOURCE_USERNAME: ${EVENTFLOW_DB_USER:-eventflow}
+      SPRING_DATASOURCE_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      CATALOG_MCP_URL: http://catalog-service:8081
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    ports:
+      - "${AI_AGENT_SERVICE_PORT:-8085}:8085"
+    volumes:
+      - ai-model-cache:/home/spring/.cache/eventflow-ai/onnx
+    depends_on:
+      ai-db:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    healthcheck: *app-healthcheck
 
 volumes:
+  keycloak-data:
   catalog-data:
   inventory-data:
   booking-data:
   payment-data:
   ai-data:
+  ai-model-cache:

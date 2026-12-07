@@ -14,6 +14,7 @@ data/
 # Secrets and local environment
 .env
 *.env.local
+infisical-dev-import.env
 
 # OS files
 .DS_Store
