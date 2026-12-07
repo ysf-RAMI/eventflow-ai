@@ -7,6 +7,6 @@ import java.util.List;
 
 public record ProvisionSeatsRequest(
         @NotEmpty
-        @Valid List<@Valid SeatSpec> seats
+        List<@Valid SeatSpec> seats
 ) {
 }
