@@ -25,12 +25,13 @@ Seat provisioning on publish: `publish` generates the event's seats and sends th
 | Method | Route | Access | Purpose |
 |---|---|---|---|
 | GET | `/api/events/{eventId}/seats` | Authenticated | List seats |
-| GET | `/api/events/{eventId}/availability` | Authenticated | Availability summary/details |
+| GET | `/api/events/{eventId}/availability` | Authenticated | Seat counts by status (no seat map) |
 | POST | `/internal/events/{eventId}/seats` | Catalog service only | Provision generated seats when an event is published (idempotent) |
 | POST | `/internal/holds/status` | Booking service only | Return the current status for requested seat IDs |
 | POST | `/internal/holds` | Booking service only | Atomically hold multiple seats and return prices and expiry |
 | POST | `/internal/holds/{bookingId}/confirm` | Booking service only | Confirm active hold; seats become SOLD |
 | DELETE | `/internal/holds/{bookingId}` | Booking service only | Release active holds for booking |
+| POST | `/internal/holds/{bookingId}/refund` | Booking service only | Release SOLD seats for a refunded confirmed booking |
 
 `POST /internal/holds/status` request concept: `eventId`, `seatIds`. The response contains one
 status for each requested seat. Booking proceeds only when every status is `AVAILABLE`.
@@ -54,7 +55,7 @@ Event check on holds: before creating a hold, Inventory calls Catalog `GET /api/
 | GET | `/api/bookings/me` | CUSTOMER | List current customer's bookings |
 | GET | `/api/bookings/{bookingId}` | Owner / ADMIN | Get booking details |
 | POST | `/api/bookings/{bookingId}/confirm-payment` | Owner / CUSTOMER | Explicitly confirm simulated payment |
-| POST | `/api/bookings/{bookingId}/cancel` | Owner / CUSTOMER | Cancel unpaid HELD booking and release hold |
+| DELETE | `/api/bookings/{bookingId}` | Owner / CUSTOMER | Cancel a booking; confirmed bookings are refunded and their seats released |
 
 The customer ID is derived from the authenticated Keycloak JWT subject, never accepted from the request body.
 
@@ -64,8 +65,9 @@ The customer ID is derived from the authenticated Keycloak JWT subject, never ac
 |---|---|---|---|
 | POST | `/internal/payments/simulate` | Booking service only | Create or return the single simulated result for a booking |
 | GET | `/internal/payments/by-booking/{bookingId}` | Booking service only | Retrieve the simulation result |
+| POST | `/internal/payments/refund/{bookingId}` | Booking service only | Refund a successful simulated payment (idempotent) |
 
-The payment simulator does not connect to a real provider and does not move money. One unique payment record is allowed per booking. The simulator's success/failure mode is controlled by server-side configuration/test profile, not by an untrusted customer request.
+The payment simulator does not connect to a real provider and does not move money. One unique payment record is allowed per booking. A successful simulated payment can transition to `REFUNDED`; repeating the refund is safe. The simulator's success/failure mode is controlled by server-side configuration/test profile, not by an untrusted customer request.
 
 ## AI Agent Service — port 8085
 

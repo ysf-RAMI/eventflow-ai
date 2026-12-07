@@ -3,7 +3,7 @@
 The AI agent for EventFlow AI. It answers customer messages with an LLM (Groq, through Spring AI) and calls the Catalog service's read-only MCP tools (more services will follow), answers policy questions from indexed policy documents (RAG) with citations, and talks to customers through Telegram (private chats, public information only). It owns only its own database, `ai_db`, and never holds business source-of-truth data. See ADR 0003 and ADR 0005.
 
 - Port: `8085`
-- Database: `ai_db` (host port `5436`), PostgreSQL 16 with the pgvector extension
+- Database: `ai_db` (Compose host port `15436`), PostgreSQL 16 with the pgvector extension
 - Stack: Java 21, Spring Boot 4.1, Spring AI 2.0 (Groq through the OpenAI-compatible client), local ONNX embeddings, pgvector, Flyway
 
 ## Local run
@@ -11,7 +11,7 @@ The AI agent for EventFlow AI. It answers customer messages with an LLM (Groq, t
 From the repository root:
 
 ```bash
-docker compose up -d ai-db
+docker compose --profile ai up -d ai-db
 cd ai-agent-service
 cp .env.example .env        # then put your own Groq API key in .env
 set -a; source .env; set +a
@@ -76,7 +76,7 @@ The agent can answer on Telegram (ADR 0005, ADR 0007). It is off by default.
 | `TELEGRAM_ENABLED` | Turns the Telegram channel on | `false` |
 | `TELEGRAM_BOT_TOKEN` | Bot token from `@BotFather`. Required when the channel is on: the service does not start without it. | none |
 
-Create your own key at https://console.groq.com/keys. Put it only in your local `.env` file or your terminal environment. `.env` is ignored by git and must never be committed; `.env.example` shows the variable names. The Telegram bot token follows the same rule. If it leaks, send `/revoke` to `@BotFather` to get a new one.
+Create your own key at https://console.groq.com/keys. For shared development, store `GROQ_API_KEY` in the Infisical Development environment; for local-only use, put it in your `.env` file or terminal environment. `.env` is ignored by git and must never be committed; `.env.example` shows the variable names. The Telegram bot token follows the same rule. If it leaks, send `/revoke` to `@BotFather` to get a new one.
 
 Groq retired `llama-3.3-70b-versatile` on 16 August 2026, so do not use it. Check Groq's model list when changing `GROQ_MODEL`.
 
@@ -105,7 +105,7 @@ The RAG tests: chunk splitting, stable ids and the real policy files (`PolicyDoc
 
 The Telegram tests need no network and no bot: `TelegramClientTest` uses a mocked HTTP server (updates are parsed, the reply is posted as JSON, and an error never contains the token, plain or URL-encoded), `TelegramUpdateHandlerTest` checks `/start`, normal answers, ignored group chats and empty updates, long messages, model failures and long replies, and `TelegramPollerTest` checks the offset and that one failing update does not block the others.
 
-The integration tests also start the application against the local `ai_db`, so run `docker compose up -d ai-db` first. In IntelliJ, set `GROQ_API_KEY` in the JUnit run configuration.
+The integration tests also start the application against the local `ai_db`, so run `docker compose --profile ai up -d ai-db` first. In IntelliJ, set `GROQ_API_KEY` in the JUnit run configuration.
 
 ## Current status
 

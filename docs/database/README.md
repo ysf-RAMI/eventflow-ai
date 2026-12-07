@@ -4,13 +4,13 @@
 
 | Service | Database | Host port | Tables | Owner |
 |---|---|---:|---|---|
-| Catalog | `catalog_db` | 5432 | `events` | Catalog Service |
-| Inventory | `inventory_db` | 5433 | `event_seat`, `seat_hold` | Inventory Service |
-| Booking | `booking_db` | 5434 | `booking`, `booking_item` | Booking Service |
-| Payment | `payment_db` | 5435 | `payment` | Payment Service |
-| AI Agent (later) | `ai_db` | 5436 (future) | `policy_document`, `document_chunk` | AI Agent Service |
+| Catalog | `catalog_db` | 15432 | `events` | Catalog Service |
+| Inventory | `inventory_db` | 15433 | `event_seat`, `seat_hold` | Inventory Service |
+| Booking | `booking_db` | 15434 | `booking`, `booking_item` | Booking Service |
+| Payment | `payment_db` | 15435 | `payment` | Payment Service |
+| AI Agent (optional profile) | `ai_db` | 15436 | `policy_document`, `document_chunk` | AI Agent Service |
 
-All five databases are defined in the current `docker-compose.yml`. `ai_db` uses the `pgvector/pgvector:pg16` image and currently holds only the `vector` extension; the `policy_document` and `document_chunk` tables are created in the RAG task (T-065).
+All five databases are defined in `docker-compose.yml`; the AI database starts with the `ai` profile. The four core databases use PostgreSQL 16, and `ai_db` uses `pgvector/pgvector:pg16`.
 
 ## 2. Table definitions
 
