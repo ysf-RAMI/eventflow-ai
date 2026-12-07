@@ -24,6 +24,10 @@
 | Catalog client | `catalog.base-url=http://localhost:8081` (`connect-timeout: 2000ms`, `read-timeout: 5000ms`) |
 | MCP endpoint | `POST /mcp` (`spring.ai.mcp.server.protocol=STREAMABLE`, `type=SYNC`) |
 
+Swagger UI: `http://localhost:8082/swagger-ui.html`
+
+OpenAPI JSON: `http://localhost:8082/v3/api-docs`
+
 ## Implemented Endpoints & MCP Tools
 
 ### REST API

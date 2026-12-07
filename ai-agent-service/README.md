@@ -24,6 +24,10 @@ At startup the service downloads the local embedding model from GitHub, so it ne
 
 Health: http://localhost:8085/actuator/health
 
+Swagger UI: http://localhost:8085/swagger-ui.html
+
+OpenAPI JSON: http://localhost:8085/v3/api-docs
+
 ## Chat endpoint
 
 `POST /api/agent/chat`

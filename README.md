@@ -11,11 +11,11 @@ EventFlow AI is a distributed event-reservation platform with an AI booking assi
 | Discovery Service (Eureka) | 8761 | none | Service registry in `discovery-service/` |
 | Config Server | 8888 | none | Serves `config-repo/` (native profile) in `config-server/` |
 | API Gateway | 8080 | none | Routing via Eureka in `api-gateway/`; Keycloak JWT check behind a flag (T-050) |
-| Catalog Service | 8081 | `catalog_db` (5432) | Spring Boot domain/persistence baseline |
-| Inventory Service | 8082 | `inventory_db` (5433) | Existing Seat skeleton; SeatHold design and migration added |
-| Booking Service | 8083 | `booking_db` (5434) | Architecture baseline; local implementation available in `booking-service/` |
-| Payment Service | 8084 | `payment_db` (5435) | Simulation REST endpoints and persistence |
-| AI Agent Service | 8085 | `ai_db` (5436) | Groq chat endpoint (T-061) with Catalog event tools (T-062) policy RAG with citations (T-065) and a Telegram channel (T-064); the Inventory and Booking tools are next |
+| Catalog Service | 8081 | `catalog_db` (Docker host 5432) | Spring Boot domain/persistence baseline |
+| Inventory Service | 8082 | `inventory_db` (Docker host 5433) | Existing Seat skeleton; SeatHold design and migration added |
+| Booking Service | 8083 | `booking_db` (Docker host 5434) | Architecture baseline; local implementation available in `booking-service/` |
+| Payment Service | 8084 | `payment_db` (Docker host 5435) | Simulation REST endpoints and persistence |
+| AI Agent Service | 8085 | `ai_db` (Docker host 5436) | Groq chat endpoint (T-061) with Catalog event tools (T-062) policy RAG with citations (T-065) and a Telegram channel (T-064); the Inventory and Booking tools are next |
 | Notification Service | 8086 | none initially | Deferred; no notification implementation in MVP |
 | Angular frontend | 4200 | none | Planned |
 
@@ -34,24 +34,22 @@ Each business service owns its database. Cross-service identifiers are UUID valu
 
 No real money is collected. A simulated success is not a bank charge.
 
-## 3. Quick start: databases
+## 3. Local services: database, Config Server, Eureka, and Gateway
 
-Prerequisites: Docker Desktop / Docker Engine and Docker Compose.
+For the current local setup, start the installed PostgreSQL 16 Windows service first. All four core service configurations connect to their own database (`catalog_db`, `inventory_db`, `booking_db`, or `payment_db`) on `localhost:5432`. Do not start Docker Compose databases at the same time; the Compose stack maps a separate database to each of ports `5432`–`5436`.
 
-```bash
-docker compose up -d
-```
+Then use IntelliJ with Java 21 and start:
 
-This starts the four PostgreSQL databases for the core services. It does **not** start application services, Keycloak, RabbitMQ, the AI stack, or notifications.
+1. `DiscoveryServiceApplication` (`discovery-service`, port `8761`).
+2. `ConfigServerApplication` (`config-server`, port `8888`).
+3. `CatalogServiceApplication` (`8081`), `InventoryServiceApplication` (`8082`), `BookingServiceApplication` (`8083`), and `PaymentServiceApplication` (`8084`).
+4. The `api-gateway` Spring Boot application (port `8080`).
 
-The existing Inventory application skeleton can be started (requires JDK 21 and Maven):
+Services read shared Eureka settings from `config-repo/application.yml` through Config Server and register using their `spring.application.name`. Check Eureka at `http://localhost:8761`, Config Server at `http://localhost:8888/application/default`, and service health at `/actuator/health` on each service.
 
-```bash
-cd inventory-service
-mvn spring-boot:run
-```
+The aggregate Swagger UI is `http://localhost:8080/swagger-ui.html`; direct service Swagger UIs are at ports `8081`–`8085` using `/swagger-ui.html`. The AI Agent is optional and additionally requires pgvector and `GROQ_API_KEY`. The Gateway exposes event, seat, and booking APIs; internal hold and payment endpoints remain service-to-service only.
 
-Health check: http://localhost:8082/actuator/health
+The Gateway routes Inventory's `/api/events/{eventId}/seats` and `/availability` paths to Inventory before the broader Catalog `/api/events/**` route. Shared Eureka configuration lives in `config-repo/application.yml`; database settings remain service-local. The Config Server reads that repository using its native profile.
 
 Development database credentials are intentionally simple and must be replaced outside local development. Do not commit real secrets.
 
@@ -69,7 +67,7 @@ docs/
   classes/             Per-service Java class responsibilities and package layout
 catalog-service/       Catalog implementation
 inventory-service/     Inventory implementation
-booking-service/       Booking implementation (H2, REST, Swagger)
+booking-service/       Booking implementation (PostgreSQL, REST, Swagger)
 payment-service/       Payment simulator implementation
 frontend/angular-app/  Planned Angular client
 ```

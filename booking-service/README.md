@@ -4,7 +4,8 @@ Owns customer bookings, booking items, booking state transitions, and the REST S
 
 - Port: `8083`
 - Database: `booking_db` (host port `5434`)
-- Dependencies: Inventory REST and Payment REST
+- Dependencies: Inventory and Payment REST through Eureka service discovery
+- Configuration: shared Eureka settings from Config Server; database settings remain local
 - No RabbitMQ, Outbox, Inbox, or asynchronous consumers.
 
 ## Domain model
@@ -53,7 +54,7 @@ are defined in [API_CONTRACTS.md](API_CONTRACTS.md).
 
 ## Booking REST API
 
-Base URL in the local implementation: `http://localhost:8081`
+Base URL in the local implementation: `http://localhost:8083`
 
 | Method | Route | Success response | Purpose |
 |---|---|---|---|
@@ -82,13 +83,13 @@ Base URL in the local implementation: `http://localhost:8081`
 The Booking service creates `BookingItem` rows after the Booking ID is generated. The frontend
 must not send `bookingId`, `inventoryHoldId`, `status`, `createdAt`, or `holdExpiresAt`.
 
-Swagger UI: `http://localhost:8081/swagger-ui.html`
+Swagger UI: `http://localhost:8083/swagger-ui.html`
 
-OpenAPI JSON: `http://localhost:8081/v3/api-docs`
+OpenAPI JSON: `http://localhost:8083/v3/api-docs`
 
 ## MCP server
 
-The Booking MCP server is available at `http://localhost:8081/mcp`.
+The Booking MCP server is available at `http://localhost:8083/mcp`.
 
 The following read-only tools are exposed with `@McpTool` and `@McpToolParam`:
 
