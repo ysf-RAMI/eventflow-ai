@@ -59,6 +59,9 @@ agent:
     public-tools:
       - searchEvents
       - getEventDetails
+    customer-tools:
+      - getMyBookings
+      - getBookingStatus
 
 telegram:
   enabled: ${TELEGRAM_ENABLED:false}
