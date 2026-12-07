@@ -103,6 +103,14 @@ Success: HTTP `200` or `204`.
 
 Inventory must release active held seats and change them from `HELD` to `AVAILABLE`.
 
+### Refund a confirmed hold
+
+```http
+POST /internal/holds/{bookingId}/refund
+```
+
+After Payment confirms a simulated refund, Inventory changes confirmed holds to `REFUNDED` and returns their sold seats to `AVAILABLE`. Repeated requests are safe; an invalid or mixed hold state returns `409`.
+
 ## Payment Service
 
 Base URL: `http://localhost:8084`
@@ -141,6 +149,7 @@ Possible payment status values:
 
 - `PENDING`
 - `SUCCEEDED`
+- `REFUNDED`
 - `FAILED`
 
 Payment is a simulation only. It must not call a real payment provider.
@@ -169,6 +178,14 @@ Success response:
 
 When no payment exists for the booking, the Payment service should return HTTP `404`.
 
+### Refund payment
+
+```http
+POST /internal/payments/refund/{bookingId}
+```
+
+This changes a `SUCCEEDED` simulated payment to `REFUNDED`. Repeated requests return the refunded payment; a missing payment returns `404`, and a payment that is not successful returns `409`.
+
 ## Booking Service usage
 
 The Booking workflow uses these contracts in this order:
@@ -179,8 +196,9 @@ The Booking workflow uses these contracts in this order:
 4. Save BookingItems and transition the Booking to `HELD`.
 5. Simulate payment through Payment.
 6. If payment succeeds, confirm the Inventory hold and set the Booking to `CONFIRMED`.
-7. If payment fails or a runtime error occurs, release the hold and set the Booking to
-   `FAILED` or keep the cancellation behavior for a cancelled booking.
+7. If payment fails or a runtime error occurs, release the hold and set the Booking to `FAILED`.
+8. On HELD booking cancellation, release the active hold and mark Booking `CANCELLED`.
+9. On CONFIRMED booking cancellation, refund the simulated payment, release the sold seats, then mark Booking `CANCELLED`. Both remote operations are idempotent so retries can complete a partial cancellation.
 
 Inventory and Payment return data only. Booking remains responsible for its local
 Booking and BookingItem persistence.

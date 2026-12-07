@@ -59,7 +59,7 @@ The team decided that Catalog generates an event's seats and prices when the eve
 
 ## Catalog implementation follow-up (T-014)
 
-Catalog now generates an event's seats and prices on publish and sends them to Inventory through an OpenFeign client (`POST /internal/events/{eventId}/seats`, 2 second connect timeout, 5 second read timeout, no retries). If provisioning fails for any reason, `publish` returns `503` and the event stays `DRAFT`. This was verified manually against a fake Inventory server (success, connection failure, `500` and timeout); no automated tests were added and it has not been tested against the real Inventory service. Inventory's provisioning endpoint (T-025) is pending and owned by Inventory. This update does not establish end-to-end readiness.
+Catalog generates an event's seats and prices on publish and sends them to Inventory through an OpenFeign client (`POST /internal/events/{eventId}/seats`, 2 second connect timeout, 30 second read timeout, no retries). If provisioning fails, `publish` returns `503` and the event stays `DRAFT`. This was verified manually against a fake Inventory server and the real Compose Inventory service. Inventory's provisioning endpoint is implemented; automated integration tests remain deferred.
 
 ## Catalog implementation follow-up (T-013)
 

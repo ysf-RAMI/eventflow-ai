@@ -3,7 +3,7 @@
 Owns customer bookings, booking items, booking state transitions, and the REST Saga orchestration. It does not own Customer, Event, Seat, SeatHold, or Payment entities.
 
 - Port: `8083`
-- Database: `booking_db` (host port `5434`)
+- Database: `booking_db` (Compose host port `15434`; local PostgreSQL default `5432`)
 - Dependencies: Inventory and Payment REST through Eureka service discovery
 - Configuration: shared Eureka settings from Config Server; database settings remain local
 - No RabbitMQ, Outbox, Inbox, or asynchronous consumers.
@@ -54,22 +54,20 @@ are defined in [API_CONTRACTS.md](API_CONTRACTS.md).
 
 ## Booking REST API
 
-Base URL in the local implementation: `http://localhost:8083`
+Base URL through the Compose Gateway: `http://localhost:8080`
 
 | Method | Route | Success response | Purpose |
 |---|---|---|---|
-| POST | `/api/bookings/create` | `201 CREATED` | Create and process a booking |
-| GET | `/api/bookings` | `200 OK` | List all bookings |
-| GET | `/api/bookings/{bookingId}` | `200 OK` or `404 NOT FOUND` | Get one booking |
-| GET | `/api/bookings/customer/{customerId}` | `200 OK` | List bookings by customer |
-| GET | `/api/bookings/event/{eventId}` | `200 OK` | List bookings by event |
-| DELETE | `/api/bookings/{bookingId}` | `204 NO CONTENT` or `404 NOT FOUND` | Cancel a booking |
+| POST | `/api/bookings/create` | `201 CREATED` | Customer creates a booking |
+| GET | `/api/bookings` | `200 OK` | List the authenticated customer's bookings |
+| GET | `/api/bookings/{bookingId}` | `200 OK` or `404 NOT FOUND` | Get an owned booking |
+| GET | `/api/bookings/event/{eventId}` | `200 OK` | Admin lists bookings for an event |
+| DELETE | `/api/bookings/{bookingId}` | `204 NO CONTENT` or `404 NOT FOUND` | Customer cancels an owned booking |
 
 ### Create booking
 
 ```json
 {
-  "customerId": "11111111-1111-1111-1111-111111111111",
   "eventId": "22222222-2222-2222-2222-222222222222",
   "items": [
     {
@@ -80,10 +78,14 @@ Base URL in the local implementation: `http://localhost:8083`
 }
 ```
 
+Customer identity is read from the validated JWT `sub`; never include `customerId` in the request.
 The Booking service creates `BookingItem` rows after the Booking ID is generated. The frontend
 must not send `bookingId`, `inventoryHoldId`, `status`, `createdAt`, or `holdExpiresAt`.
 
-Swagger UI: `http://localhost:8083/swagger-ui.html`
+Swagger UI: `http://localhost:8080/swagger-ui.html` (choose the Booking API)
+
+All booking routes require the `CUSTOMER` role, except the event booking report, which requires
+`ADMIN`. A customer receives `404` when trying to read or cancel another customer's booking.
 
 OpenAPI JSON: `http://localhost:8083/v3/api-docs`
 
@@ -190,7 +192,6 @@ The frontend sends booking request data, not `Booking` or `BookingItem` entities
 
 ```json
 {
-  "customerId": "customer-uuid",
   "eventId": "event-uuid",
   "items": [
     {
@@ -214,7 +215,8 @@ The current local development workflow is:
 5. Call the simulated Payment client.
 6. On payment success, confirm the Inventory hold and mark Booking `CONFIRMED`.
 7. On payment failure or an error, release the hold and mark the Booking `FAILED`.
-8. On unpaid cancellation, release the active hold and mark Booking `CANCELLED`.
+8. On HELD booking cancellation, release the active hold and mark Booking `CANCELLED`.
+9. On CONFIRMED booking cancellation, refund the simulated payment, release sold seats, then mark Booking `CANCELLED`. These remote actions are idempotent so a retry can finish after a partial failure.
 
 Calls use bounded timeouts. The Saga is a sequence of local transactions and REST calls, not a distributed database transaction.
 
@@ -225,5 +227,5 @@ The local implementation uses H2. Migration files are in `src/main/resources/db/
 ## Status
 
 The Spring Boot Booking application includes the REST controller, service orchestration,
-JPA entities, repositories, OpenFeign clients, and Swagger/OpenAPI configuration.
-Keycloak enforcement and production PostgreSQL configuration remain for later implementation.
+JPA entities, repositories, OpenFeign clients, Swagger/OpenAPI configuration, JWT validation,
+and per-customer booking ownership checks.

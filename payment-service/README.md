@@ -12,7 +12,10 @@ docker compose up -d --wait payment-db
 mvn -f payment-service/pom.xml spring-boot:run
 ```
 
-The service runs on port 8084 and connects to payment_db on port 5435. Flyway
+The service runs on port 8084. Compose publishes `payment_db` on host port `15435`;
+the local application configuration uses PostgreSQL on `localhost:5432`. To use
+the Compose database from a locally run app, set
+`SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:15435/payment_db`. Flyway
 creates the payment table on a fresh database, then Hibernate checks the schema.
 Remove any temporary DataSourceAutoConfiguration exclusion from your IntelliJ
 run settings before starting this version.
@@ -45,6 +48,8 @@ curl -i http://localhost:8084/internal/payments/simulate \
   -d '{"bookingId":"e27047dd-35d2-4d08-b918-4737a161b327","amountCents":15000}'
 
 curl -i http://localhost:8084/internal/payments/by-booking/e27047dd-35d2-4d08-b918-4737a161b327
+
+curl -i -X POST http://localhost:8084/internal/payments/refund/e27047dd-35d2-4d08-b918-4737a161b327
 ```
 
 | Request | Result |
@@ -54,6 +59,9 @@ curl -i http://localhost:8084/internal/payments/by-booking/e27047dd-35d2-4d08-b9
 | Same booking and a different amount | 409 |
 | Missing or invalid UUID or amount | 400 |
 | Lookup of an unknown booking | 404 |
+| Refund a successful payment | 200 with status `REFUNDED` |
+| Repeat a refund | 200 with the same `REFUNDED` result |
+| Refund a failed or pending payment | 409 |
 
 Amounts are integers in the smallest currency unit. Zero is allowed.
 The simulator's result comes from server settings. A simulated FAILED result is
