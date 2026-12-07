@@ -7,6 +7,11 @@ Owns event creation, update, publication, search, and event details. It does not
 - Stack: Java 21, Spring Boot 4.1, Spring Cloud OpenFeign, Spring AI MCP server, PostgreSQL 16, Flyway
 - API interfaces: REST for application/admin operations; read-only MCP tools for the future AI agent; GraphQL later.
 
+## API documentation
+
+With the service running, open Swagger UI at `http://localhost:8081/swagger-ui.html`.
+The OpenAPI document is available at `http://localhost:8081/v3/api-docs`.
+
 ## Event model
 
 `Event` fields: `id`, `createdBy`, `title`, `description`, `date`, `status`.

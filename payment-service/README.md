@@ -23,6 +23,10 @@ Check the service with:
 curl -i http://localhost:8084/actuator/health
 ```
 
+Swagger UI: `http://localhost:8084/swagger-ui.html`
+
+OpenAPI JSON: `http://localhost:8084/v3/api-docs`
+
 The simulator returns SUCCEEDED by default. To try a failure, stop the service
 and restart it from Git Bash with:
 
