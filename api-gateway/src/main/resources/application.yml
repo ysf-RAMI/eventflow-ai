@@ -11,6 +11,10 @@ spring:
     gateway:
       routes:
         # lb://<name> resolves instances through Eureka (names = spring.application.name).
+        - id: inventory-seats
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/events/*/seats,/api/events/*/availability
         - id: catalog-service
           uri: lb://catalog-service
           predicates:
@@ -23,14 +27,66 @@ spring:
           uri: lb://booking-service
           predicates:
             - Path=/api/bookings/**
+        - id: catalog-api-docs
+          uri: lb://catalog-service
+          predicates:
+            - Path=/catalog/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: inventory-api-docs
+          uri: lb://inventory-service
+          predicates:
+            - Path=/inventory/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: booking-api-docs
+          uri: lb://booking-service
+          predicates:
+            - Path=/booking/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: payment-api-docs
+          uri: lb://payment-service
+          predicates:
+            - Path=/payment/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: ai-agent-api-docs
+          uri: lb://ai-agent-service
+          predicates:
+            - Path=/ai-agent/v3/api-docs
+          filters:
+            - StripPrefix=1
         # payment-service is internal (/internal/payments) and called only by booking-service.
       globalcors:
         cors-configurations:
           '[/**]':
-            allowed-origins: ${FRONTEND_URL:http://localhost:4200}
-            allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
-            allowed-headers: "*"
+            allowed-origins:
+              - ${FRONTEND_URL:http://localhost:4200}
+            allowed-methods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowed-headers:
+              - "*"
             allow-credentials: true
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Catalog
+        url: /catalog/v3/api-docs
+      - name: Inventory
+        url: /inventory/v3/api-docs
+      - name: Booking
+        url: /booking/v3/api-docs
+      - name: Payment
+        url: /payment/v3/api-docs
+      - name: AI Agent
+        url: /ai-agent/v3/api-docs
+    urls-primary-name: Catalog
 
 eventflow:
   security:
