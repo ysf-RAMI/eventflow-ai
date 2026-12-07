@@ -5,6 +5,7 @@ import com.eventflow.payment.dto.SimulatePaymentRequest;
 import com.eventflow.payment.service.PaymentAmountConflictException;
 import com.eventflow.payment.service.PaymentService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,6 +27,7 @@ public class PaymentRestController {
     }
 
     @PostMapping("/simulate")
+    @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
     public PaymentResponse simulate(@RequestBody SimulatePaymentRequest request) {
         if (request.bookingId() == null
                 || request.amountCents() == null
@@ -47,7 +49,20 @@ public class PaymentRestController {
         }
     }
 
+    @PostMapping("/refund/{bookingId}")
+    @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
+    public PaymentResponse refund(@PathVariable UUID bookingId) {
+        try {
+            return PaymentResponse.from(paymentService.refundPayment(bookingId));
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, exception.getMessage(), exception);
+        } catch (IllegalStateException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage(), exception);
+        }
+    }
+
     @GetMapping("/by-booking/{bookingId}")
+    @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
     public PaymentResponse findByBookingId(@PathVariable("bookingId") UUID bookingId) {
         return paymentService.findByBookingId(bookingId)
                 .map(PaymentResponse::from)

@@ -101,8 +101,6 @@ public class SeatService {
 
     @Transactional(readOnly = true)
     public AvailabilityResponse availability(UUID eventId) {
-        List<SeatResponse> seats = listSeats(eventId);
-
         Map<SeatStatus, Long> counts = new EnumMap<>(SeatStatus.class);
         for (SeatRepository.StatusCount row : seatRepository.countByEventIdGroupByStatus(eventId)) {
             counts.put(row.getStatus(), row.getCount());
@@ -113,7 +111,7 @@ public class SeatService {
         long sold = counts.getOrDefault(SeatStatus.SOLD, 0L);
         long total = available + held + sold;
 
-        return new AvailabilityResponse(eventId, total, available, held, sold, seats);
+        return new AvailabilityResponse(eventId, total, available, held, sold);
     }
 
     private void validateNoDuplicateLabels(List<SeatSpec> specs) {

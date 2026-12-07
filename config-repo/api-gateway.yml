@@ -1,16 +1,12 @@
 # Gateway settings served by config-server.
 
-eventflow:
-  security:
-    # Set to true once Keycloak is running (task T-050).
-    jwt-enabled: false
-
 spring:
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/eventflow}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/eventflow/protocol/openid-connect/certs}
 
 management:
   endpoint:

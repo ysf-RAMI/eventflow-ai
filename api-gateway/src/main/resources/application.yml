@@ -33,30 +33,35 @@ spring:
             - Path=/catalog/v3/api-docs
           filters:
             - StripPrefix=1
+            - PreserveHostHeader
         - id: inventory-api-docs
           uri: lb://inventory-service
           predicates:
             - Path=/inventory/v3/api-docs
           filters:
             - StripPrefix=1
+            - PreserveHostHeader
         - id: booking-api-docs
           uri: lb://booking-service
           predicates:
             - Path=/booking/v3/api-docs
           filters:
             - StripPrefix=1
+            - PreserveHostHeader
         - id: payment-api-docs
           uri: lb://payment-service
           predicates:
             - Path=/payment/v3/api-docs
           filters:
             - StripPrefix=1
+            - PreserveHostHeader
         - id: ai-agent-api-docs
           uri: lb://ai-agent-service
           predicates:
             - Path=/ai-agent/v3/api-docs
           filters:
             - StripPrefix=1
+            - PreserveHostHeader
         # payment-service is internal (/internal/payments) and called only by booking-service.
       globalcors:
         cors-configurations:
@@ -75,6 +80,10 @@ spring:
             allow-credentials: true
 springdoc:
   swagger-ui:
+    oauth:
+      client-id: ${SPRINGDOC_SWAGGER_UI_OAUTH_CLIENT_ID:eventflow-swagger}
+      use-pkce-with-authorization-code-grant: ${SPRINGDOC_SWAGGER_UI_OAUTH_USE_PKCE_WITH_AUTHORIZATION_CODE_GRANT:false}
+      scopes: ${SPRINGDOC_SWAGGER_UI_OAUTH_SCOPES:openid,profile,email}
     urls:
       - name: Catalog
         url: /catalog/v3/api-docs
@@ -87,10 +96,6 @@ springdoc:
       - name: AI Agent
         url: /ai-agent/v3/api-docs
     urls-primary-name: Catalog
-
-eventflow:
-  security:
-    jwt-enabled: false
 
 eureka:
   client:
