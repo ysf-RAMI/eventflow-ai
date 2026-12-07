@@ -12,7 +12,7 @@ spring:
         config:
           default:
             connect-timeout: 2000
-            read-timeout: 5000
+            read-timeout: 30000
   ai:
     mcp:
       server:
