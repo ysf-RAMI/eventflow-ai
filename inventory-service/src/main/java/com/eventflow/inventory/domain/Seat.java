@@ -76,6 +76,12 @@ public class Seat {
         this.status = SeatStatus.SOLD;
     }
 
+    /** SOLD back to AVAILABLE after a confirmed booking is refunded. */
+    public void refund() {
+        requireStatus(SeatStatus.SOLD, "refund");
+        this.status = SeatStatus.AVAILABLE;
+    }
+
     private void requireStatus(SeatStatus expected, String action) {
         if (this.status != expected) {
             throw new IllegalStateException(

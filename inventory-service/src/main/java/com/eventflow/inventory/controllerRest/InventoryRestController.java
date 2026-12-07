@@ -7,12 +7,11 @@ import com.eventflow.inventory.service.SeatService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 // Add these imports:
 import java.util.List;
-import java.util.UUID;
-
 import java.util.UUID;
 
 @RestController
@@ -26,6 +25,7 @@ public class InventoryRestController {
     }
 
     @PostMapping("/internal/events/{eventId}/seats")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProvisionSeatsResponse> provisionSeats(
             @PathVariable UUID eventId,
             @Valid @RequestBody ProvisionSeatsRequest request) {
@@ -48,24 +48,35 @@ public class InventoryRestController {
 
 
     @PostMapping("/internal/holds/status")
+    @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
     public ResponseEntity<List<SeatStatus>> getSeatStatuses(@Valid @RequestBody StatusRequest request) {
         return ResponseEntity.ok(seatHoldService.statuses(request));
     }
 
     @PostMapping("/internal/holds")
+    @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
     public ResponseEntity<HoldResponse> createHold(@Valid @RequestBody CreateHoldRequest request) {
         return ResponseEntity.ok(seatHoldService.hold(request));
     }
 
     @PostMapping("/internal/holds/{bookingId}/confirm")
+    @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
     public ResponseEntity<Void> confirmHold(@PathVariable UUID bookingId) {
         seatHoldService.confirm(bookingId);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/internal/holds/{bookingId}")
+    @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
     public ResponseEntity<Void> releaseHold(@PathVariable UUID bookingId) {
         seatHoldService.release(bookingId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/internal/holds/{bookingId}/refund")
+    @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
+    public ResponseEntity<Void> refundConfirmedHold(@PathVariable UUID bookingId) {
+        seatHoldService.refundConfirmed(bookingId);
         return ResponseEntity.noContent().build();
     }
 }

@@ -37,6 +37,14 @@ public class PaymentService {
         return repository.findByBookingId(bookingId);
     }
 
+    @Transactional
+    public Payment refundPayment(UUID bookingId) {
+        Payment payment = repository.findByBookingId(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Payment not found for booking: " + bookingId));
+        payment.refund();
+        return payment;
+    }
+
     private Payment createOrReadPayment(UUID bookingId, long amountCents) {
         Payment payment = new Payment(bookingId, amountCents);
         if (simulator.simulate() == PaymentStatus.SUCCEEDED) {

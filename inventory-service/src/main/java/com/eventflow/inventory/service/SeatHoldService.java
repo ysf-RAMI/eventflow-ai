@@ -16,7 +16,6 @@ import com.eventflow.inventory.exception.SeatNotFoundException;
 import com.eventflow.inventory.repository.SeatHoldRepository;
 import com.eventflow.inventory.repository.SeatRepository;
 import feign.FeignException;
-import feign.RetryableException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -157,6 +156,43 @@ public class SeatHoldService {
             }
             hold.release(); // ACTIVE -> RELEASED
             seat.release(); // HELD -> AVAILABLE
+        }
+    }
+
+    @Transactional
+    public void refundConfirmed(UUID bookingId) {
+        List<SeatHold> holds = seatHoldRepository.findByBookingIdOrderBySeatIdAsc(bookingId);
+        if (holds.isEmpty()) {
+            throw new HoldNotFoundException("No inventory holds found for booking: " + bookingId);
+        }
+        if (holds.stream().allMatch(h -> h.getStatus() == HoldStatus.REFUNDED)) {
+            return;
+        }
+        if (holds.stream().anyMatch(h -> h.getStatus() != HoldStatus.CONFIRMED
+                && h.getStatus() != HoldStatus.REFUNDED)) {
+            throw new SeatConflictException("Booking holds are not all confirmed or already refunded: " + bookingId);
+        }
+
+        List<SeatHold> confirmedHolds = holds.stream()
+                .filter(h -> h.getStatus() == HoldStatus.CONFIRMED)
+                .toList();
+        List<UUID> seatIds = confirmedHolds.stream().map(SeatHold::getSeatId).toList();
+        List<Seat> seats = seatRepository.findAllByIdInForUpdateOrderById(seatIds);
+        if (seats.size() != confirmedHolds.size()) {
+            throw new SeatConflictException("Seat count mismatch while refunding booking: " + bookingId);
+        }
+
+        Map<UUID, Seat> seatById = seats.stream()
+                .collect(Collectors.toMap(Seat::getId, Function.identity()));
+        for (SeatHold hold : confirmedHolds) {
+            Seat seat = seatById.get(hold.getSeatId());
+            if (seat == null || seat.getStatus() != SeatStatus.SOLD) {
+                throw new SeatConflictException("Confirmed booking seat is not sold: " + hold.getSeatId());
+            }
+        }
+        for (SeatHold hold : confirmedHolds) {
+            hold.refund();
+            seatById.get(hold.getSeatId()).refund();
         }
     }
 

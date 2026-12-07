@@ -65,6 +65,13 @@ public class SeatHold {
         this.status = HoldStatus.RELEASED;
     }
 
+    public void refund() {
+        if (status != HoldStatus.CONFIRMED) {
+            throw new IllegalStateException("Cannot refund hold in status " + status);
+        }
+        this.status = HoldStatus.REFUNDED;
+    }
+
     public void expire(Instant now) {
         requireActive("expire");
         if (now == null || expiresAt.isAfter(now)) {

@@ -2,6 +2,8 @@ package com.example.bookingservice.service;
 
 
 import com.example.bookingservice.Exception.BookingNotFoundException;
+import com.example.bookingservice.Exception.SeatSelectionNotFoundException;
+import com.example.bookingservice.Exception.SeatUnavailableException;
 import com.example.bookingservice.domain.Booking;
 import com.example.bookingservice.domain.BookingItem;
 import com.example.bookingservice.domain.BookingStatus;
@@ -11,6 +13,7 @@ import com.example.bookingservice.feign.InventoryServiceRestClient;
 import com.example.bookingservice.feign.PaymentServiceRestClient;
 import com.example.bookingservice.repository.BookingItemRepository;
 import com.example.bookingservice.repository.BookingRepository;
+import feign.FeignException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,11 +45,11 @@ public class BookingService {
     
 
     @Transactional
-    public Booking createBooking(CreateBookingRequest request) {
+    public Booking createBooking(UUID customerId, CreateBookingRequest request) {
         if (request == null) {
             throw new IllegalArgumentException("booking request is required");
         }
-        if (request.customerId() == null || request.eventId() == null) {
+        if (customerId == null || request.eventId() == null) {
             throw new IllegalArgumentException("customer ID and event ID are required");
         }
         if (request.items() == null || request.items().isEmpty()) {
@@ -54,7 +57,7 @@ public class BookingService {
         }
 
         Booking booking = new Booking();
-        booking.setCustomerId(request.customerId());
+        booking.setCustomerId(customerId);
         booking.setEventId(request.eventId());
         List<BookingItem> bookingItems = new ArrayList<>();
         List<UUID> seatIds = new ArrayList<>();
@@ -80,14 +83,18 @@ public class BookingService {
 
         InventoryServiceRestClient.StatusRequest statusRequest =
                 new InventoryServiceRestClient.StatusRequest(booking.getEventId(), seatIds);
-        List<InventoryServiceRestClient.SeatStatus> statuses =
-                inventoryServiceRestClient.getSeatStatuses(statusRequest);
-        if (statuses.size() != seatIds.size()) {
+        List<InventoryServiceRestClient.SeatStatus> statuses;
+        try {
+            statuses = inventoryServiceRestClient.getSeatStatuses(statusRequest);
+        } catch (FeignException.NotFound exception) {
+            throw new SeatSelectionNotFoundException("One or more selected seats do not belong to this event");
+        }
+        if (statuses == null || statuses.size() != seatIds.size()) {
             throw new IllegalStateException("Inventory returned an invalid seat status response");
         }
         for (InventoryServiceRestClient.SeatStatus status : statuses) {
             if (status != InventoryServiceRestClient.SeatStatus.AVAILABLE) {
-                throw new IllegalStateException("One or more selected seats are unavailable");
+                throw new SeatUnavailableException("One or more selected seats are unavailable");
             }
         }
 
@@ -102,8 +109,12 @@ public class BookingService {
                         seatIds,
                         expiresAt
                 );
-        InventoryServiceRestClient.HoldResponse hold =
-                inventoryServiceRestClient.holdSeats(holdRequest);
+        InventoryServiceRestClient.HoldResponse hold;
+        try {
+            hold = inventoryServiceRestClient.holdSeats(holdRequest);
+        } catch (FeignException.Conflict exception) {
+            throw new SeatUnavailableException("One or more selected seats became unavailable");
+        }
         pendingBooking.setInventoryHoldId(hold.holdId());
         pendingBooking.setHoldExpiresAt(hold.expiresAt());
         pendingBooking.setStatus(BookingStatus.HELD);
@@ -153,6 +164,14 @@ public class BookingService {
         return result.get();
     }
 
+    public Booking getBookingById(UUID bookingId, UUID customerId) {
+        Booking booking = getBookingById(bookingId);
+        if (customerId == null || !customerId.equals(booking.getCustomerId())) {
+            throw new BookingNotFoundException("Booking not found: " + bookingId);
+        }
+        return booking;
+    }
+
     public List<Booking> getBookingsByCustomerId(UUID customerId) {
         if (customerId == null) {
             throw new IllegalArgumentException("customer ID is required");
@@ -176,6 +195,11 @@ public class BookingService {
 
     @Transactional
     public void deleteBooking(UUID bookingId) {
+        deleteBooking(bookingId, null);
+    }
+
+    @Transactional
+    public void deleteBooking(UUID bookingId, UUID customerId) {
         if (bookingId == null) {
             throw new IllegalArgumentException("booking ID is required");
         }
@@ -184,7 +208,19 @@ public class BookingService {
             throw new BookingNotFoundException("Booking not found: " + bookingId);
         }
         Booking booking = result.get();
-        if (booking.getStatus() == BookingStatus.HELD && booking.getInventoryHoldId() != null) {
+        if (customerId != null && !customerId.equals(booking.getCustomerId())) {
+            throw new BookingNotFoundException("Booking not found: " + bookingId);
+        }
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            return;
+        }
+        if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            PaymentServiceRestClient.PaymentResponse payment = paymentServiceRestClient.refund(booking.getId());
+            if (payment.status() != PaymentServiceRestClient.PaymentStatus.REFUNDED) {
+                throw new IllegalStateException("Payment service did not confirm the refund");
+            }
+            inventoryServiceRestClient.refundConfirmedHold(booking.getId());
+        } else if (booking.getStatus() == BookingStatus.HELD && booking.getInventoryHoldId() != null) {
             inventoryServiceRestClient.releaseHold(booking.getId());
         }
         booking.setStatus(BookingStatus.CANCELLED);

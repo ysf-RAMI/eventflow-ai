@@ -18,9 +18,13 @@ public interface PaymentServiceRestClient {
     @GetMapping("/internal/payments/by-booking/{bookingId}")
     PaymentResponse findByBookingId(@PathVariable UUID bookingId);
 
+    @PostMapping("/internal/payments/refund/{bookingId}")
+    PaymentResponse refund(@PathVariable UUID bookingId);
+
     enum PaymentStatus {
         PENDING,
         SUCCEEDED,
+        REFUNDED,
         FAILED
     }
 

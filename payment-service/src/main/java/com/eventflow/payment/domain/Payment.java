@@ -72,6 +72,16 @@ public class Payment {
         status = PaymentStatus.FAILED;
     }
 
+    public void refund() {
+        if (status == PaymentStatus.REFUNDED) {
+            return;
+        }
+        if (status != PaymentStatus.SUCCEEDED) {
+            throw new IllegalStateException("Cannot refund payment in status " + status);
+        }
+        status = PaymentStatus.REFUNDED;
+    }
+
     private void requirePending() {
         if (status != PaymentStatus.PENDING) {
             throw new IllegalStateException("Payment is already " + status);
