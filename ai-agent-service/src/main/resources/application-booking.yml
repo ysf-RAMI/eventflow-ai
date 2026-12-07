@@ -1,0 +1,9 @@
+spring:
+  ai:
+    mcp:
+      client:
+        streamable-http:
+          connections:
+            booking:
+              url: ${BOOKING_MCP_URL:http://localhost:8083}
+              endpoint: /mcp
