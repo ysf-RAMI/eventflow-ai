@@ -31,3 +31,7 @@ scripts/.state/
 .perch/
 .playwright-mcp/
 frontend/screenshots/
+
+# Node modules
+node_modules/
+scripts/lib/.state/
