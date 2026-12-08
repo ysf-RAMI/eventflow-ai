@@ -1,4 +1,4 @@
-# Dark-residue audit — 2026-12-08T12:38:55.333Z
+# Dark-residue audit — 2026-12-08T14:06:13.836Z
 
 ## Runtime computed-style sweep (1440px, all major pages)
 
@@ -13,7 +13,7 @@ Allowlist: artwork containers (app-event-artwork, posters, scrims over artwork, 
 
 ### event-detail
 - `a.skip-link` bg=rgb(23, 26, 33) text=rgb(255, 255, 255) "Skip to content"
-- `span.dot` bg=rgb(27, 127, 75) text=rgb(89, 98, 115) ""
+- `span.dot` bg=rgb(19, 106, 61) text=rgb(89, 98, 115) ""
 - `a.btn.btn-primary` bg=rgb(28, 32, 38) text=rgb(255, 255, 255) "Choose seats"
 - `a.btn.btn-primary` bg=rgb(28, 32, 38) text=rgb(255, 255, 255) "Choose seats"
 
