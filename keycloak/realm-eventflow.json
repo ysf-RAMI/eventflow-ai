@@ -61,14 +61,16 @@
       "directAccessGrantsEnabled": false,
       "rootUrl": "http://localhost:4200",
       "redirectUris": [
-        "http://localhost:4200/*"
+        "http://localhost:4200/*",
+        "https://eventflow-ai-ten.vercel.app/*"
       ],
       "webOrigins": [
-        "http://localhost:4200"
+        "http://localhost:4200",
+        "https://eventflow-ai-ten.vercel.app"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:4200/*"
+        "post.logout.redirect.uris": "+"
       },
       "defaultClientScopes": [
         "web-origins",
