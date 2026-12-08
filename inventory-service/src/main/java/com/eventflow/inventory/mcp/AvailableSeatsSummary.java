@@ -18,7 +18,7 @@ public record AvailableSeatsSummary(
         boolean truncated,
         List<SeatLine> sample) {
 
-    private static final int SAMPLE_SIZE = 20;
+    private static final int SAMPLE_SIZE = 8;
 
     /** One example seat: label, section and unitless price in cents. */
     public record SeatLine(String seatId, String label, String section, long priceCents) {
