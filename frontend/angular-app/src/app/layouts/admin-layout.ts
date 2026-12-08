@@ -31,7 +31,7 @@ import { AuthService } from '../core/auth/auth.service';
         </nav>
 
         <div class="rail-foot">
-          <a class="nav-link external" routerLink="/" target="_blank" rel="noopener">
+          <a class="nav-link external" routerLink="/" target="_blank" rel="noopener" aria-label="View public site">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18"/></svg>
             <span>View public site</span>
           </a>
