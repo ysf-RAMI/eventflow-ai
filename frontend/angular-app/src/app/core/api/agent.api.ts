@@ -47,4 +47,16 @@ export class AgentApi {
       }),
     );
   }
+
+  private readonly policiesUrl = `${APP_CONFIG.apiBaseUrl}/api/agent/policies`;
+
+  /** Public policy documents (names + titles, no content). */
+  policies(): Observable<{ name: string; title: string; url: string }[]> {
+    return this.http.get<{ name: string; title: string; url: string }[]>(this.policiesUrl);
+  }
+
+  /** Raw markdown of one policy document. */
+  policy(name: string): Observable<string> {
+    return this.http.get(`${this.policiesUrl}/${encodeURIComponent(name)}`, { responseType: 'text' });
+  }
 }

@@ -80,6 +80,17 @@ describe('renderMarkdown — safe AI reply rendering', () => {
     expect(renderMarkdown('[x](ftp://example.com)')).not.toContain('<a ');
   });
 
+  it('renders site-relative links (event and policy pages)', () => {
+    const html = renderMarkdown('[Jazz night](/events/e-1) and [Refunds](/policies/doc#refunds)');
+    expect(html).toContain('href="/events/e-1"');
+    expect(html).toContain('href="/policies/doc#refunds"');
+  });
+
+  it('never renders a protocol-relative or pseudo-scheme href, even with a path after it', () => {
+    expect(renderMarkdown('[x](//evil.example/path)')).not.toContain('<a ');
+    expect(renderMarkdown('[x](javascript:void(0))')).not.toContain('<a ');
+  });
+
   it('escapes HTML-looking table cell content', () => {
     const html = renderMarkdown('| a | b |\n|---|---|\n| <b> | ok |');
     expect(html).not.toContain('<b>');

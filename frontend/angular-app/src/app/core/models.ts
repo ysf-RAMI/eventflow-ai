@@ -59,5 +59,5 @@ export interface ChatRequest {
 
 export interface ChatResponse {
   reply: string;
-  sources: { number: number; source: string; section: string }[];
+  sources: { number: number; source: string; section: string; url?: string }[];
 }

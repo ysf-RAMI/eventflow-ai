@@ -91,6 +91,12 @@ export const routes: Routes = [
         data: { title: 'Assistant' },
       },
       {
+        path: 'policies',
+        loadComponent: () => import('./features/public/policies').then((m) => m.PoliciesPage),
+        title: 'Policies — EventFlow',
+        data: { title: 'Policies' },
+      },
+      {
         path: 'forbidden',
         component: ForbiddenPage,
         title: 'Access denied — EventFlow',

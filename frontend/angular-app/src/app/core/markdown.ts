@@ -24,9 +24,11 @@ function inline(escaped: string): string {
     return CODE_STASH.replace('%d', String(stashed.length - 1));
   });
 
-  // Safe links first: only http(s) targets survive.
+  // Safe links first: http(s) targets and site-relative paths (starting with a
+  // single slash — no protocol-relative "//") survive; everything else is left
+  // as plain text. Input is pre-escaped, so quote-based breakouts are inert.
   s = s.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/(?!\/)[^\s)]+)\)/g,
     '<a href="$2" rel="noopener noreferrer">$1</a>',
   );
 

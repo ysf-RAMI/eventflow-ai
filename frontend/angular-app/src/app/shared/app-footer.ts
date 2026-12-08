@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
           <span class="col-title">Discover</span>
           <a routerLink="/events">Explore events</a>
           <a routerLink="/assistant">AI assistant</a>
+          <a routerLink="/policies">Booking policies</a>
         </nav>
         <nav class="col" aria-label="Account">
           <span class="col-title">Account</span>

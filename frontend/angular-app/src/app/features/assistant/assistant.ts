@@ -76,7 +76,7 @@ const SUGGESTIONS = [
                   <button class="btn btn-ghost btn-sm" type="button" (click)="retry()">Try again</button>
                 </div>
               } @else if (m.role === 'assistant') {
-                <div class="bubble assistant-bubble" [innerHTML]="formatReply(m.text)"></div>
+                <div class="bubble assistant-bubble" [innerHTML]="formatReply(m)"></div>
                 @if (m.sources && m.sources.length > 0) {
                   <div class="sources" [attr.aria-label]="'Sources: ' + sourceSummary(m)">
                     <p class="sources-label">Sources</p>
@@ -84,8 +84,15 @@ const SUGGESTIONS = [
                       @for (s of m.sources; track s.number) {
                         <li>
                           <span class="src-num num">{{ s.number }}</span>
-                          <span class="src-name">{{ s.source }}</span>
-                          <span class="src-section">{{ s.section }}</span>
+                          @if (s.url) {
+                            <a class="src-link" [routerLink]="policyLink(s.url)[0]" [fragment]="policyLink(s.url)[1]">
+                              <span class="src-name">{{ sourceTitle(s.source) }}</span>
+                              <span class="src-section">{{ s.section }}</span>
+                            </a>
+                          } @else {
+                            <span class="src-name">{{ sourceTitle(s.source) }}</span>
+                            <span class="src-section">{{ s.section }}</span>
+                          }
                         </li>
                       }
                     </ol>
@@ -338,6 +345,8 @@ const SUGGESTIONS = [
     .src-name { color: var(--ink); font-weight: 550; }
     .src-section { color: var(--ink-dim); }
     .src-section::before { content: '·'; margin-right: 4px; color: var(--ink-faint); }
+    .sources a.src-link { display: flex; align-items: baseline; gap: var(--space-2); text-decoration: none; }
+    .sources a.src-link:hover .src-name { text-decoration: underline; color: var(--signal-text); }
 
     .banner { margin: 0 0 var(--space-2); font-size: var(--fs-small); }
 
@@ -502,13 +511,42 @@ export class AssistantPage implements OnInit {
     });
   }
 
-  /** Safe Markdown rendering (see core/markdown.ts): escaped first, allowlist second. */
-  protected formatReply(text: string): string {
+  /**
+   * Safe Markdown rendering (see core/markdown.ts): escaped first, allowlist second.
+   * In-text [n] citations become links to the policy page when the response carries a URL.
+   */
+  protected formatReply(m: Message): string {
+    let text = m.text;
+    if (m.sources?.length) {
+      for (const s of m.sources) {
+        if (s.url) {
+          text = text.replace(
+            new RegExp(`\\[${s.number}\\]`, 'g'),
+            `[${s.number}](${s.url})`,
+          );
+        }
+      }
+    }
     return renderMarkdown(text);
   }
 
+  /** "cancellations-and-refunds.md" → "Cancellations and refunds". */
+  protected sourceTitle(source: string): string {
+    return source
+      .replace(/\.md$/, '')
+      .split('-')
+      .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+      .join(' ');
+  }
+
+  /** "/policies/doc#section" → ['/policies/doc', 'section'] for routerLink. */
+  protected policyLink(url: string): [string, string] {
+    const [path, fragment = ''] = url.split('#');
+    return [path, fragment];
+  }
+
   protected sourceSummary(m: Message): string {
-    return (m.sources ?? []).map((s) => s.source).join(', ');
+    return (m.sources ?? []).map((s) => this.sourceTitle(s.source)).join(', ');
   }
 
   private resetTextarea(): void {
