@@ -78,8 +78,8 @@ Copy-Tree (Join-Path $shots 'v3-responsiveness') (Join-Path $qa 'screenshots\v3-
 Copy-File (Join-Path $shots 'INDEX.md') (Join-Path $qa 'screenshots')
 Copy-Tree (Join-Path $DestDir 'QA\docs-archive') (Join-Path $qa 'reports')
 Copy-Tree (Join-Path $DestDir 'QA\scripts') (Join-Path $qa 'scripts')
-Copy-File (Join-Path $root 'frontend\angular-app\src\test-results*') (Join-Path $qa 'frontend-tests') 2>$null
 Copy-File (Join-Path $DestDir 'QA\VERIFICATION_MATRIX.md') $qa
+Copy-File (Join-Path $DestDir 'QA\frontend-test-results.txt') $qa
 Remove-Junk $qa
 New-Zip $qa 'EventFlow-White-QA-Evidence'
 Remove-Item -Recurse -Force $qa
