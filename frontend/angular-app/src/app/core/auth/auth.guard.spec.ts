@@ -91,7 +91,17 @@ describe('adminGuard', () => {
 
     const result = await runGuard(adminGuard, '/admin/events');
 
-    expect(auth.login).toHaveBeenCalledWith('/admin');
+    expect(auth.login).toHaveBeenCalledWith('/admin/events');
+    expect(result).toBe(false);
+  });
+
+  it('preserves an admin deep link across login', async () => {
+    const auth = fakeAuth(false, false);
+    setup(auth);
+
+    const result = await runGuard(adminGuard, '/admin/events/e-1/edit');
+
+    expect(auth.login).toHaveBeenCalledWith('/admin/events/e-1/edit');
     expect(result).toBe(false);
   });
 

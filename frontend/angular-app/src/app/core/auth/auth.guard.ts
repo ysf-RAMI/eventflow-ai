@@ -24,12 +24,14 @@ function isCustomerRoute(url: string): boolean {
 }
 
 /** Requires the ADMIN realm role. */
-export const adminGuard: CanActivateFn = async () => {
+export const adminGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   await auth.init();
   if (!auth.authenticated()) {
-    auth.login('/admin');
+    // Return to the requested admin URL (deep links like /admin/events/:id/edit),
+    // not a fixed landing page.
+    auth.login(state.url);
     return false;
   }
   if (!auth.isAdmin()) {
