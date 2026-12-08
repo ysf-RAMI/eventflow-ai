@@ -66,6 +66,17 @@ public class Event {
         this.date = date;
     }
 
+    /**
+     * Published events keep their title, date and seat inventory, but the admin
+     * may still correct the description shown to customers.
+     */
+    public void updatePublishedDescription(String description) {
+        if (status != EventStatus.PUBLISHED) {
+            throw new IllegalStateException("Only published events use this update path");
+        }
+        this.description = description;
+    }
+
     public void requireDeletable() {
         if (status != EventStatus.DRAFT) {
             throw new IllegalStateException("Only draft events can be deleted");

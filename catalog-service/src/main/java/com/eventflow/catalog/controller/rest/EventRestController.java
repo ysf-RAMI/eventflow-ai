@@ -73,11 +73,20 @@ public class EventRestController {
         return eventService.listAll();
     }
 
-    // ADMIN. Draft events only.
+    // ADMIN. Draft events only; published events accept description-only changes.
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public EventResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateEventRequest request) {
         return eventService.update(id, request);
+    }
+
+    // ADMIN. Reprices the AVAILABLE seats of an event via the inventory service.
+    @PutMapping("/{id}/seat-prices")
+    @PreAuthorize("hasRole('ADMIN')")
+    public com.eventflow.catalog.dto.UpdateSeatPricesResponse updateSeatPrices(
+            @PathVariable UUID id,
+            @Valid @RequestBody com.eventflow.catalog.dto.UpdateSeatPricesRequest request) {
+        return eventService.updateSeatPrices(id, request);
     }
 
     // ADMIN. DRAFT -> PUBLISHED.

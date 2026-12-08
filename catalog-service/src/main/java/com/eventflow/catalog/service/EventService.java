@@ -57,7 +57,16 @@ public class EventService {
     @Transactional
     public EventResponse update(UUID id, UpdateEventRequest request) {
         Event event = findOrThrow(id);
-        event.update(request.title(), request.description(), request.date());
+        if (event.getStatus() == EventStatus.PUBLISHED) {
+            // Published events keep title and date fixed; only the description may change.
+            if (!event.getTitle().equals(request.title()) || !event.getDate().equals(request.date())) {
+                throw new IllegalArgumentException(
+                        "Only the description of a published event can be changed");
+            }
+            event.updatePublishedDescription(request.description());
+        } else {
+            event.update(request.title(), request.description(), request.date());
+        }
         return EventResponse.from(event);
     }
 
@@ -68,12 +77,48 @@ public class EventService {
         // when the transaction commits, so a provisioning failure below rolls it back.
         event.publish();
         try {
-            inventoryClient.provisionSeats(id, new ProvisionSeatsRequest(seatGenerator.generate(id)));
+            provisionSeatsWithRetry(id);
         } catch (FeignException ex) {
             log.warn("Seat provisioning failed for event {}: {}", id, ex.getMessage());
             throw new SeatProvisioningException(id, ex);
         }
         return EventResponse.from(event);
+    }
+
+    /**
+     * Seat provisioning tolerates brief inventory blips: three attempts with a
+     * short backoff before the publish rolls back to a retained draft.
+     */
+    private void provisionSeatsWithRetry(UUID id) {
+        RuntimeException last = null;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                inventoryClient.provisionSeats(id, new ProvisionSeatsRequest(seatGenerator.generate(id)));
+                return;
+            } catch (RuntimeException ex) {
+                last = ex;
+                log.warn("Seat provisioning attempt {}/3 failed for event {}: {}",
+                        attempt, id, ex.getMessage());
+                if (attempt < 3) {
+                    try {
+                        Thread.sleep(500L * attempt);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("Interrupted while provisioning seats", ie);
+                    }
+                }
+            }
+        }
+        throw last instanceof FeignException fe
+                ? fe
+                : new IllegalStateException("Seat provisioning failed", last);
+    }
+
+    /** Admin price update for AVAILABLE seats; delegated to the inventory service. */
+    public com.eventflow.catalog.dto.UpdateSeatPricesResponse updateSeatPrices(
+            UUID id, com.eventflow.catalog.dto.UpdateSeatPricesRequest request) {
+        findOrThrow(id); // 404 for unknown events before touching inventory
+        return inventoryClient.updateSeatPrices(id, request);
     }
 
     @Transactional
