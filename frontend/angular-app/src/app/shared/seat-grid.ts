@@ -200,7 +200,7 @@ export class SeatGrid {
 
   protected readonly view = signal<'grid' | 'list'>(
     // Phones get the list first: every seat stays reachable without sideways scrolling.
-    typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches ? 'list' : 'grid',
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches ? 'list' : 'grid',
   );
   protected readonly focusId = signal<string | null>(null);
   private readonly host = inject(ElementRef<HTMLElement>);

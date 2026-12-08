@@ -174,6 +174,13 @@ export class AdminEventsPage implements OnInit {
     this.error.set(false);
     this.eventsApi.manage().subscribe({
       next: (events) => {
+        // forkJoin([]) completes WITHOUT emitting, so an empty catalogue must
+        // short-circuit to the empty state explicitly.
+        if (events.length === 0) {
+          this.rows.set([]);
+          this.loading.set(false);
+          return;
+        }
         forkJoin(
           events.map((ev) =>
             this.seatsApi.availability(ev.id).pipe(
