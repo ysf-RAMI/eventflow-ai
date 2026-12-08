@@ -292,7 +292,7 @@ services:
       TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
     ports:
-      - "${AI_AGENT_SERVICE_PORT:-8085}:8085"
+      - "127.0.0.1:${AI_AGENT_SERVICE_PORT:-8085}:8085"
     volumes:
       - ai-model-cache:/home/spring/.cache/eventflow-ai/onnx
     depends_on:
