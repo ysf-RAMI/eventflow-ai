@@ -169,6 +169,13 @@ interface DayGroup {
     .seg button.active { background: var(--surface-3); color: var(--signal-text); }
     .seg button:hover:not(.active) { color: var(--ink); }
 
+    /* narrow screens: segmented controls wrap instead of overflowing */
+    @media (max-width: 480px) {
+      .controls { gap: var(--space-2); }
+      .seg { flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
+      .seg button { padding: 0 var(--space-3); min-height: 30px; }
+    }
+
     .custom-range { display: flex; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
     .custom-range .field { margin-bottom: 0; min-width: 200px; }
     .custom-range input {

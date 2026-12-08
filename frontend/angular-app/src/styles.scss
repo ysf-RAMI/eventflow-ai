@@ -53,7 +53,7 @@
   /* text */
   --ink: #171a21;
   --ink-dim: #596273;
-  --ink-faint: #737d8c; /* >=4.5:1 on canvas and surface (WCAG AA small text) */
+  --ink-faint: #68727e; /* >=4.5:1 on canvas and surface (WCAG AA small text) */
 
   /* accent — bright brand lime. Never used as small text on light surfaces;
      it carries selection, highlights and dark-ink-on-lime moments. */
@@ -61,7 +61,7 @@
   --signal-ink: #171a05; /* dark text that sits ON lime */
   --signal-dim: rgba(154, 183, 0, 0.14);
   --signal-edge: #a8c400; /* readable lime-derived border */
-  --signal-text: #667d00; /* AA (4.7:1) lime-family text/lines on light surfaces */
+  --signal-text: #5a7000; /* AA (>=4.5:1) lime-family text/lines on light surfaces incl. surface-3 */
   --signal-hover: #e6ff70; /* lighter lime for hovers on lime surfaces */
   --canvas-glass: rgba(255, 255, 255, 0.86); /* translucent light glass for sticky chrome */
 

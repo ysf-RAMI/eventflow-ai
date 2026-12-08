@@ -1,0 +1,11 @@
+{
+  "comment": "Seed artwork for the five published demo events. Keys follow the content-addressed scheme used by ArtworkStorageService: events/<eventId>/<sha256-12>.<ext>. Run scripts/eventflow-media/seed.mjs to materialize files and emit the SQL UPDATEs.",
+  "artworkDir": "frontend/angular-app/public/artwork",
+  "events": {
+    "c4c9e711-126a-42e7-afaa-bcc1fa2fbd13": "jazz.webp",
+    "92e80fc8-0ffc-4581-908f-4111665b1362": "electronic.webp",
+    "2c7e5159-017c-4876-a49d-d0b3a79923cf": "design.webp",
+    "70d4fcb7-faa7-46aa-915d-d909fb5ab33b": "film.webp",
+    "15c6843c-add2-4eae-b552-c2c88500c658": "tech.webp"
+  }
+}
