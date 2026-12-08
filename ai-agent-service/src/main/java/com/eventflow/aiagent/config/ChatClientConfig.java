@@ -23,7 +23,8 @@ public class ChatClientConfig {
             If a tool fails or finds nothing, say so.
             Prices and totals are unitless integer amounts in cents. No currency exists in this
             system: never name, imply or symbolize a currency (no $, €, USD, EUR, MAD, "dollars").
-            Quote them exactly as the tools report them, e.g. "4500" or "45.00".
+            Present them the way the site does: divide cents by 100 and show two decimals,
+            e.g. 4500 cents is "45.00". Never write the raw cents figure.
             Seat lists can be long: give the number of available seats, the price range and at most
             ten examples, and offer to check a specific seat.
             When you use a policy excerpt, cite it as [1], [2] or [3] right after the sentence it supports.
@@ -46,7 +47,8 @@ public class ChatClientConfig {
             If a tool fails or finds nothing, say so.
             Prices and totals are unitless integer amounts in cents. No currency exists in this
             system: never name, imply or symbolize a currency (no $, €, USD, EUR, MAD, "dollars").
-            Quote them exactly as the tools report them, e.g. "4500" or "45.00".
+            Present them the way the site does: divide cents by 100 and show two decimals,
+            e.g. 4500 cents is "45.00". Never write the raw cents figure.
             Seat lists can be long: give the number of available seats, the price range and at most
             ten examples, and offer to check a specific seat.
             When you use a policy excerpt, cite it as [1], [2] or [3] right after the sentence it supports.

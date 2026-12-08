@@ -22,7 +22,7 @@ public class BookingMcpTools {
 
     @McpTool(
             name = "getMyBookings",
-            description = "Get all bookings of the current customer. The customer is identified by the system. totalCents is a unitless amount in cents — no currency exists in this system; do not name one.",
+            description = "Get all bookings of the current customer. The customer is identified by the system. totalCents is a unitless amount in cents — no currency exists in this system; do not name one; show prices to the user divided by 100 with two decimals.",
             annotations = @McpTool.McpAnnotations(
                     readOnlyHint = true,
                     destructiveHint = false,
@@ -40,7 +40,7 @@ public class BookingMcpTools {
 
     @McpTool(
             name = "getBookingStatus",
-            description = "Get the status and details of one of the current customer's bookings. totalCents is a unitless amount in cents — no currency exists in this system; do not name one.",
+            description = "Get the status and details of one of the current customer's bookings. totalCents is a unitless amount in cents — no currency exists in this system; do not name one; show prices to the user divided by 100 with two decimals.",
             annotations = @McpTool.McpAnnotations(
                     readOnlyHint = true,
                     destructiveHint = false,
