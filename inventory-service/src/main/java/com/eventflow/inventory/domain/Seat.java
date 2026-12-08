@@ -82,6 +82,18 @@ public class Seat {
         this.status = SeatStatus.AVAILABLE;
     }
 
+    /**
+     * Admin price change. Only AVAILABLE seats can be repriced — HELD and SOLD
+     * seats keep the price their hold or booking was created with.
+     */
+    public void reprice(long newPriceCents) {
+        requireStatus(SeatStatus.AVAILABLE, "reprice");
+        if (newPriceCents < 0) {
+            throw new IllegalArgumentException("Price cannot be negative");
+        }
+        this.priceCents = newPriceCents;
+    }
+
     private void requireStatus(SeatStatus expected, String action) {
         if (this.status != expected) {
             throw new IllegalStateException(

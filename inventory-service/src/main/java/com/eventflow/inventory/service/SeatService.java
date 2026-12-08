@@ -7,6 +7,8 @@ import com.eventflow.inventory.dto.AvailabilityResponse;
 import com.eventflow.inventory.dto.ProvisionSeatsResponse;
 import com.eventflow.inventory.dto.SeatResponse;
 import com.eventflow.inventory.dto.SeatSpec;
+import com.eventflow.inventory.dto.UpdateSeatPricesRequest;
+import com.eventflow.inventory.dto.UpdateSeatPricesResponse;
 import com.eventflow.inventory.exception.SeatNotFoundException;
 import com.eventflow.inventory.repository.SeatRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -76,6 +78,43 @@ public class SeatService {
         }
     }
 
+
+    /**
+     * Admin price update: reprices the AVAILABLE seats whose labels are given.
+     * HELD and SOLD seats are skipped (their price belongs to an existing hold or
+     * booking); labels that do not exist for the event are reported back.
+     */
+    @Transactional
+    public UpdateSeatPricesResponse updatePrices(UUID eventId, UpdateSeatPricesRequest request) {
+        List<UpdateSeatPricesRequest.SeatPriceUpdate> prices = request.prices();
+        Map<String, Long> byLabel = new LinkedHashMap<>();
+        for (UpdateSeatPricesRequest.SeatPriceUpdate p : prices) {
+            byLabel.put(p.label(), p.priceCents());
+        }
+
+        List<Seat> seats = seatRepository.findByEventId(eventId);
+        Map<String, Seat> seatByLabel = new HashMap<>();
+        for (Seat seat : seats) {
+            seatByLabel.put(seat.getLabel(), seat);
+        }
+
+        int updated = 0;
+        int skipped = 0;
+        List<String> unknown = new ArrayList<>();
+        for (Map.Entry<String, Long> entry : byLabel.entrySet()) {
+            Seat seat = seatByLabel.get(entry.getKey());
+            if (seat == null) {
+                unknown.add(entry.getKey());
+            } else if (seat.getStatus() != SeatStatus.AVAILABLE) {
+                skipped++;
+            } else if (seat.getPriceCents() != entry.getValue()) {
+                seat.reprice(entry.getValue());
+                seatRepository.save(seat);
+                updated++;
+            }
+        }
+        return new UpdateSeatPricesResponse(eventId, updated, skipped, List.copyOf(unknown));
+    }
 
     @Transactional(readOnly = true)
     public List<SeatResponse> listSeats(UUID eventId) {

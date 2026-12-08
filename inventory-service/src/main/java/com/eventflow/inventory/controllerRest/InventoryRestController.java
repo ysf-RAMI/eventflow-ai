@@ -35,6 +35,15 @@ public class InventoryRestController {
         return ResponseEntity.status(status).body(result.response());
     }
 
+    /** Admin price update for AVAILABLE seats; called by catalog-service with the forwarded admin JWT. */
+    @PutMapping("/internal/events/{eventId}/seats/prices")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UpdateSeatPricesResponse> updateSeatPrices(
+            @PathVariable UUID eventId,
+            @Valid @RequestBody UpdateSeatPricesRequest request) {
+        return ResponseEntity.ok(seatService.updatePrices(eventId, request));
+    }
+
 
     @GetMapping("/api/events/{eventId}/seats")
     public List<SeatResponse> listSeats(@PathVariable UUID eventId) {
