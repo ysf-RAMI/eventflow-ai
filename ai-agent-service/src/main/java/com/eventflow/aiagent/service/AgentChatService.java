@@ -76,6 +76,8 @@ public class AgentChatService {
 
             String today = LocalDate.now().toString();
             boolean asCustomer = customerId != null && !customerTools.isEmpty();
+            log.info("Chat mode: {} (customerId present: {}, customer tools registered: {})",
+                    asCustomer ? "customer" : "guest", customerId != null, customerTools.callbacks().length);
             ChatClient.ChatClientRequestSpec request = chatClient.prompt();
             request = asCustomer
                     ? request.system(s -> s.text(ChatClientConfig.CUSTOMER_SYSTEM_PROMPT).param("today", today))
