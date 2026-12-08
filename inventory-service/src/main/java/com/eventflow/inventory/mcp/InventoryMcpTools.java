@@ -26,15 +26,16 @@ public class InventoryMcpTools {
 
     @McpTool(
             name = "getAvailableSeats",
-            description = "Get all currently available seats for an event, including seat ID, label, section, and a unitless price in cents (no currency exists in this system; do not name one).",
+            description = "Get a summary of the currently available seats for an event: total count, unitless price range in cents (no currency exists in this system; do not name one), and up to 20 example seats with id, label, section and price. Use getSeatDetails for any further seat.",
             annotations = @McpTool.McpAnnotations(
                     readOnlyHint = true,
                     destructiveHint = false,
                     idempotentHint = true,
                     openWorldHint = false))
-    public List<SeatResponse> getAvailableSeats(
+    public AvailableSeatsSummary getAvailableSeats(
             @McpToolParam(description = "Event UUID", required = true) UUID eventId) {
-        return seatService.getAvailableSeats(eventId);
+        List<SeatResponse> seats = seatService.getAvailableSeats(eventId);
+        return AvailableSeatsSummary.of(seats);
     }
 
     @McpTool(
