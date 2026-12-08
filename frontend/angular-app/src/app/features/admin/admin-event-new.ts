@@ -57,7 +57,7 @@ function sniffImage(file: Blob): Promise<boolean> {
             <h2>{{ r.title }}</h2>
             <p class="meta num">{{ dateLabel(r.date) }}</p>
           </div>
-          <p class="meta">Seats and prices were generated automatically during publish and cannot be chosen.</p>
+          <p class="meta">Seats and prices were generated automatically at publish. You can adjust available seat prices and the description any time from the event editor.</p>
           @if (uploadingArtwork()) {
             <p class="meta" role="status" aria-live="polite" style="margin-top: var(--space-3);">Uploading cover image…</p>
           }
@@ -71,7 +71,7 @@ function sniffImage(file: Blob): Promise<boolean> {
           }
           <div class="actions">
             <a class="btn btn-primary" [routerLink]="['/events', r.id]" target="_blank" rel="noopener">View public page ↗</a>
-            <a class="btn btn-secondary" routerLink="/admin/events/new">Create another</a>
+            <a class="btn btn-secondary" [routerLink]="['/admin/events', r.id, 'edit']">Edit description & prices</a>
           </div>
         } @else {
           <div class="result-head">
