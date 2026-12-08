@@ -14,6 +14,9 @@ spring:
       chat:
         model: ${GROQ_MODEL:openai/gpt-oss-120b}
         temperature: 0.2
+        # Cap completions so prompt + max_tokens stays under the Groq free-tier
+        # 8000 TPM ceiling (tool schemas + system prompt alone are ~4700 tokens).
+        max-tokens: ${GROQ_MAX_TOKENS:2000}
         replay-reasoning-content: false
     model:
       embedding: transformers
