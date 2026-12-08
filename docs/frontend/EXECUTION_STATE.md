@@ -36,10 +36,18 @@
 | Currency rules | No currency exists in the data model (`priceCents`/`totalCents` are unitless cents); AI system prompts and MCP tool descriptions forbid naming any currency; frontend renders bare amounts |
 | AA contrast fixes | `--ink-faint` and `--signal-text` adjusted to AA-compliant values; axe-core scans clean (see `COLOR_CONTRAST_REPORT.md`, `ACCESSIBILITY_AXE_REPORT.md`) |
 
+## Final remediation verification — 2026-12-08
+
+- Backend tests: `catalog-service` `mvn test` (Dockerized Maven 3.9.9 / JDK 21) — PASS.
+- Frontend: production build SUCCESS; unit tests 84/84 across 12 files.
+- Accessibility: axe-core scans across guest, customer, admin (incl. draft editor, artwork dialog) and Keycloak (login, registration, forgot password) surfaces at 1440 and 390 — **0 violations** after fixing the mobile nav link name, the 768px admin row overflow, and the Keycloak back-to-sign-in touch target.
+- Responsive: no horizontal overflow and no console errors at 320–1920 px including authenticated customer and admin states (`RESPONSIVE_CHECK.md`).
+- Dark-residue audit: only intentional V3 elements remain (charcoal primary buttons, skip-link, semantic dots, artwork-scoped treatments).
+
 ## Remaining follow-ups (honest list)
 
-1. **Backend tests not yet run in this pass** — only the Catalog artwork suite (29 tests) was run recently; re-run `mvn test` for every service and record results.
-2. **AI answer with table not yet re-captured** — verify a live assistant reply containing a Markdown table through the safe renderer and update `VISUAL_QA.md`.
+1. **AI answer with table not yet re-captured** — verify a live assistant reply containing a Markdown table through the safe renderer and update `VISUAL_QA.md` (capture script exists; Groq TPM limits make live LLM runs intermittent).
+2. Backend test runs for the remaining services (inventory, booking, payment, gateway) — catalog suite verified this pass.
 3. AI conversation persistence/streaming (currently stateless) — backend design required first.
 4. Single-node dev setup: no scaling, clustering, or object storage configured.
 
