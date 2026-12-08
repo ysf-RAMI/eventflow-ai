@@ -26,3 +26,8 @@ Thumbs.db
 # Local QA credentials and state (never commit)
 scripts/qa-credentials.json
 scripts/.state/
+
+# Agent/tool artifacts and local QA state (never commit)
+.perch/
+.playwright-mcp/
+frontend/screenshots/
