@@ -1,3 +1,5 @@
+> **SUPERSEDED — historical document.** This file describes the retired dark "Ink & Signal" Design System V2. The live documents are [docs/frontend/EXECUTION_STATE.md](../EXECUTION_STATE.md) and [docs/frontend/VISUAL_QA.md](../VISUAL_QA.md), which cover the current Design System V3 (white theme). The body below is preserved unmodified as historical evidence.
+
 # F08 Execution State
 
 Last updated: 2026-12-08 (post-implementation verification pass).

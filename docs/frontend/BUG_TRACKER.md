@@ -13,6 +13,13 @@
 | BUG-09 | High | Public routes never called `auth.init()` — header showed signed-out, reserve CTA stayed disabled | FIXED | `auth.init()` in `app-header` constructor |
 | BUG-10 | Blocker | `/api/agent/chat` 401/503: gateway required auth, service required auth, `GROQ_API_KEY` empty | FIXED | POST /api/agent/chat permitAll at gateway + service (rate-limited, JWT optional); Groq key pulled from Infisical into gitignored `.env` |
 
+## Remediation bugs fixed 2026-12-08
+
+| ID | Severity | Description | Status | Fix |
+|---|---|---|---|---|
+| BUG-11 | High | AI assistant named currencies ("dollars", `$`, `€`) for amounts that are unitless cents | FIXED | System prompts (`ChatClientConfig`) and MCP tool descriptions now forbid naming any currency; frontend renders bare amounts |
+| BUG-12 | Medium | UI copy claimed "drafts cannot be reopened after you leave this page" — false since the admin draft read path and draft editing shipped | FIXED | Claim removed; `/admin/events/manage` lists drafts and `/admin/events/:eventId/edit` edits them; published events remain immutable by contract |
+
 ## F09 remediation bugs found & fixed (2026-12-08)
 
 | # | Severity | Issue | Status |
