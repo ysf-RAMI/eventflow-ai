@@ -22,3 +22,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local QA credentials and state (never commit)
+scripts/qa-credentials.json
+scripts/.state/
