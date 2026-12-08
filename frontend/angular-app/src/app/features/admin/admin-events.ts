@@ -126,7 +126,7 @@ interface Row {
       color: var(--ink); text-decoration: none;
     }
     .row-title:hover { color: var(--signal-text); }
-    .row-side { display: flex; align-items: center; gap: var(--space-4); }
+    .row-side { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; justify-content: flex-end; }
     .row-side .btn-quiet { color: var(--ink-dim); font-weight: 550; }
     .row-side .btn-quiet:hover { color: var(--signal-text); background: var(--signal-dim); }
     .seats { min-width: 90px; text-align: right; }
