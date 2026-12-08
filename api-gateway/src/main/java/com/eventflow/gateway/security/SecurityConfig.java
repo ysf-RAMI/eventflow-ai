@@ -39,6 +39,7 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/seats/**", "/api/inventory/**").permitAll()
                         .pathMatchers("/api/holds/**").hasRole("CUSTOMER")
                         .pathMatchers(HttpMethod.POST, "/api/agent/chat").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/agent/policies/**").permitAll()
                         .pathMatchers("/api/agent/**").authenticated()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt ->

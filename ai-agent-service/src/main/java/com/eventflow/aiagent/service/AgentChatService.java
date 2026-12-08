@@ -118,12 +118,27 @@ public class AgentChatService {
         for (int number : numbers) {
             if (number >= 1 && number <= excerpts.size()) {
                 Map<String, Object> metadata = excerpts.get(number - 1).getMetadata();
+                String source = String.valueOf(metadata.get("source"));
+                String section = String.valueOf(metadata.get("section"));
                 sources.add(new ChatResponse.Source(
                         number,
-                        String.valueOf(metadata.get("source")),
-                        String.valueOf(metadata.get("section"))));
+                        source,
+                        section,
+                        policyUrl(source, section)));
             }
         }
         return sources;
+    }
+
+    /**
+     * Public, user-facing link for a citation: the SPA policy page with a section
+     * anchor, e.g. {@code /policies/cancellations-and-refunds#refunds}.
+     */
+    static String policyUrl(String source, String section) {
+        String doc = source.endsWith(".md") ? source.substring(0, source.length() - 3) : source;
+        String slug = section.toLowerCase()
+                .replace(' ', '-')
+                .replaceAll("[^a-z0-9-]", "");
+        return "/policies/" + doc + "#" + slug;
     }
 }

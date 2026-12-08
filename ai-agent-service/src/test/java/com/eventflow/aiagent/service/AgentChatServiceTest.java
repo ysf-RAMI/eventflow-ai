@@ -45,8 +45,20 @@ class AgentChatServiceTest {
                 AgentChatService.citedSources("Yes [3], also [1], and again [3].", excerpts);
 
         assertEquals(List.of(
-                new ChatResponse.Source(1, "a.md", "S1"),
-                new ChatResponse.Source(3, "c.md", "S3")), sources);
+                new ChatResponse.Source(1, "a.md", "S1", "/policies/a#s1"),
+                new ChatResponse.Source(3, "c.md", "S3", "/policies/c#s3")), sources);
+    }
+
+    @Test
+    void shouldBuildAUserFacingPolicyUrlFromSourceAndSection() {
+        assertEquals(
+                "/policies/cancellations-and-refunds#refunds",
+                AgentChatService.policyUrl("cancellations-and-refunds.md", "Refunds"));
+        assertEquals(
+                "/policies/payment-and-confirmation#cancelling-before-payment",
+                AgentChatService.policyUrl("payment-and-confirmation.md", "Cancelling before payment"));
+        // No ".md" suffix and special characters are handled too.
+        assertEquals("/policies/doc#overview", AgentChatService.policyUrl("doc", "Overview!"));
     }
 
     @Test

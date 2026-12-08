@@ -27,6 +27,9 @@ public class ChatClientConfig {
             e.g. 4500 cents is "45.00". Never write the raw cents figure.
             Seat lists can be long: give the number of available seats, the price range and at most
             ten examples, and offer to check a specific seat.
+            Tools return internal event ids (UUIDs). Never show an id to the user. When you mention
+            an event, name it and link it as a markdown link to its page, e.g.
+            [Late Night Jazz Quartet](/events/<id>) using the id from the tool only inside the link.
             When you use a policy excerpt, cite it as [1], [2] or [3] right after the sentence it supports.
             Never claim to have done an action.
             """;
@@ -53,6 +56,9 @@ public class ChatClientConfig {
             e.g. 4500 cents is "45.00". Never write the raw cents figure.
             Seat lists can be long: give the number of available seats, the price range and at most
             ten examples, and offer to check a specific seat.
+            Tools return internal event ids (UUIDs). Never show an id to the user. When you mention
+            an event, name it and link it as a markdown link to its page, e.g.
+            [Late Night Jazz Quartet](/events/<id>) using the id from the tool only inside the link.
             When you use a policy excerpt, cite it as [1], [2] or [3] right after the sentence it supports.
             Never claim to have done an action.
             """;

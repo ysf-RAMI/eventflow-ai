@@ -32,6 +32,7 @@ public class KeycloakSecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health/**", "/actuator/info",
                                 "/api/agent/chat",
+                                "/api/agent/policies/**",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
                                 "/webjars/**").permitAll()
                         .anyRequest().authenticated())
