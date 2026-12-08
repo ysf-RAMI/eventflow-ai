@@ -26,6 +26,12 @@ public class GlobalExceptionHandler {
                 "Inventory is unavailable or rejected the seats; the event stays DRAFT, try again later");
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ProblemDetail> handleUploadTooLarge(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "Artwork must be 5 MB or smaller");
+    }
+
     private ResponseEntity<ProblemDetail> build(HttpStatus status, String detail) {
         return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, detail));
     }

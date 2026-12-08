@@ -36,7 +36,11 @@ public class ChatRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        RateLimiter.Decision decision = limiter.tryAcquire("web:" + request.getRemoteAddr());
+        String forwarded = request.getHeader("X-Forwarded-For");
+        String client = forwarded != null && !forwarded.isBlank()
+                ? forwarded.split(",")[0].trim()
+                : request.getRemoteAddr();
+        RateLimiter.Decision decision = limiter.tryAcquire("web:" + client);
         if (decision.allowed()) {
             chain.doFilter(request, response);
             return;

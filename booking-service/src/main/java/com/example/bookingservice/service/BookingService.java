@@ -19,7 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -61,25 +63,18 @@ public class BookingService {
         booking.setEventId(request.eventId());
         List<BookingItem> bookingItems = new ArrayList<>();
         List<UUID> seatIds = new ArrayList<>();
-        long totalCents = 0;
         for (BookingItemRequest itemRequest : request.items()) {
             if (itemRequest == null || itemRequest.seatId() == null) {
                 throw new IllegalArgumentException("seat ID is required");
-            }
-            if (itemRequest.priceCents() == null || itemRequest.priceCents() < 0) {
-                throw new IllegalArgumentException("seat price is required");
             }
             if (seatIds.contains(itemRequest.seatId())) {
                 throw new IllegalArgumentException("seat IDs must not be duplicated");
             }
             seatIds.add(itemRequest.seatId());
-            totalCents += itemRequest.priceCents();
             BookingItem item = new BookingItem();
             item.setSeatId(itemRequest.seatId());
-            item.setPriceCents(itemRequest.priceCents());
             bookingItems.add(item);
         }
-        booking.setTotalCents(totalCents);
 
         InventoryServiceRestClient.StatusRequest statusRequest =
                 new InventoryServiceRestClient.StatusRequest(booking.getEventId(), seatIds);
@@ -118,6 +113,28 @@ public class BookingService {
         pendingBooking.setInventoryHoldId(hold.holdId());
         pendingBooking.setHoldExpiresAt(hold.expiresAt());
         pendingBooking.setStatus(BookingStatus.HELD);
+
+        // Authoritative pricing: the total and every item price come from Inventory's hold
+        // response, never from the client request body. A tampered priceCents is ignored.
+        Map<UUID, Long> authoritativePriceBySeat = new HashMap<>();
+        if (hold.seats() == null || hold.seats().size() != seatIds.size()) {
+            inventoryServiceRestClient.releaseHold(pendingBooking.getId());
+            throw new IllegalStateException("Inventory returned an invalid hold response");
+        }
+        for (InventoryServiceRestClient.HeldSeat heldSeat : hold.seats()) {
+            authoritativePriceBySeat.put(heldSeat.seatId(), heldSeat.priceCents());
+        }
+        long totalCents = 0;
+        for (BookingItem item : bookingItems) {
+            Long priceCents = authoritativePriceBySeat.get(item.getSeatId());
+            if (priceCents == null) {
+                inventoryServiceRestClient.releaseHold(pendingBooking.getId());
+                throw new IllegalStateException("Inventory did not price seat " + item.getSeatId());
+            }
+            item.setPriceCents(priceCents);
+            totalCents += priceCents;
+        }
+        pendingBooking.setTotalCents(totalCents);
         bookingRepository.save(pendingBooking);
 
         boolean holdActive = true;
@@ -149,6 +166,9 @@ public class BookingService {
             if (holdActive) {
                 inventoryServiceRestClient.releaseHold(pendingBooking.getId());
             }
+            // G-06: never leave the booking stranded in HELD when the chain aborts.
+            pendingBooking.setStatus(BookingStatus.FAILED);
+            bookingRepository.save(pendingBooking);
             throw exception;
         }
     }

@@ -1,0 +1,2 @@
+ALTER TABLE seat_hold
+    DROP CONSTRAINT seat_hold_seat_id_fkey;

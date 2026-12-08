@@ -40,6 +40,13 @@ public interface InventoryServiceRestClient {
     record HoldRequest(UUID bookingId, UUID eventId, List<UUID> seatIds, Instant expiresAt) {
     }
 
-    record HoldResponse(UUID holdId, Instant expiresAt) {
+    /**
+     * Inventory's authoritative hold result. {@code seats} carries the server-side price of
+     * every held seat; Booking must use these prices rather than any client-supplied value.
+     */
+    record HoldResponse(UUID bookingId, UUID holdId, Instant expiresAt, List<HeldSeat> seats) {
+    }
+
+    record HeldSeat(UUID seatId, String label, long priceCents) {
     }
 }

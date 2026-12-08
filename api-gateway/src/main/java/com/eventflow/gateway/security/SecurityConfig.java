@@ -38,6 +38,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.DELETE, "/api/events/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.GET, "/api/seats/**", "/api/inventory/**").permitAll()
                         .pathMatchers("/api/holds/**").hasRole("CUSTOMER")
+                        .pathMatchers(HttpMethod.POST, "/api/agent/chat").permitAll()
+                        .pathMatchers("/api/agent/**").authenticated()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt ->
                         jwt.jwtAuthenticationConverter(new KeycloakRoleConverter())))

@@ -31,6 +31,16 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      # Must match ArtworkStorageService.MAX_BYTES (5 MB) plus request overhead.
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+eventflow:
+  artwork:
+    # Bind-mounted persistent media dir (see docker-compose EVENTFLOW_MEDIA_HOST_DIR).
+    dir: ${EVENTFLOW_ARTWORK_DIR:./data/eventflow-media}
 
 management:
   endpoints:

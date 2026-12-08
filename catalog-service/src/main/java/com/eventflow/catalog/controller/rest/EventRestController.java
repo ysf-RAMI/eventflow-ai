@@ -58,10 +58,19 @@ public class EventRestController {
         return eventService.search(q, dateFrom, dateTo);
     }
 
-    // CUSTOMER + ADMIN. Draft events are reported as not found.
+    // CUSTOMER + ADMIN. Published events only for customers; admins may
+    // also fetch drafts (used by the admin workspace previews).
     @GetMapping("/{id}")
-    public EventResponse getById(@PathVariable UUID id) {
-        return eventService.getById(id);
+    public EventResponse getById(@PathVariable UUID id,
+                                 org.springframework.security.core.Authentication authentication) {
+        return eventService.getById(id, isAdmin(authentication));
+    }
+
+    // ADMIN. Every event regardless of status — powers the admin workspace.
+    @GetMapping("/manage")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<EventResponse> listAll() {
+        return eventService.listAll();
     }
 
     // ADMIN. Draft events only.
@@ -84,5 +93,46 @@ public class EventRestController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id) {
         eventService.delete(id);
+    }
+
+    // ADMIN. Upload/replace event artwork (PNG/JPEG/WebP, <= 5 MB).
+    @PostMapping(value = "/{id}/artwork", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    public EventResponse uploadArtwork(@PathVariable UUID id,
+                                       @RequestParam("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
+        return eventService.setArtwork(id, file);
+    }
+
+    // ADMIN. Removes the event's artwork.
+    @DeleteMapping("/{id}/artwork")
+    @PreAuthorize("hasRole('ADMIN')")
+    public EventResponse removeArtwork(@PathVariable UUID id) {
+        return eventService.removeArtwork(id);
+    }
+
+    // PUBLIC for published events; drafts require ADMIN (artwork previews).
+    // artworkUrl carries a content-version token, so re-uploads get a new URL
+    // and stale cached responses are never served.
+    @GetMapping("/{id}/artwork")
+    public org.springframework.http.ResponseEntity<byte[]> artwork(
+            @PathVariable UUID id,
+            org.springframework.security.core.Authentication authentication)
+            throws java.io.IOException {
+        boolean adminView = isAdmin(authentication);
+        EventService.Artwork artwork = eventService.artwork(id, adminView);
+        if (artwork == null) {
+            return org.springframework.http.ResponseEntity.notFound().build();
+        }
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(artwork.contentType()))
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(7))
+                        .cachePublic())
+                .body(artwork.bytes());
+    }
+
+    private static boolean isAdmin(org.springframework.security.core.Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

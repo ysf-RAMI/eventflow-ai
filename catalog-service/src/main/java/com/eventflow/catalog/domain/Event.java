@@ -34,6 +34,10 @@ public class Event {
     @Column(nullable = false, length = 20)
     private EventStatus status;
 
+    /** Object key of the uploaded artwork, or null when only generative art applies. */
+    @Column(name = "artwork_key", length = 255)
+    private String artworkKey;
+
     protected Event() {
     }
 
@@ -88,10 +92,16 @@ public class Event {
 
 
 
+    /** Admin-only artwork pointer; safe on any status since it never affects inventory. */
+    public void setArtworkKey(String artworkKey) {
+        this.artworkKey = artworkKey;
+    }
+
     public UUID getId() { return id; }
     public UUID getCreatedBy() { return createdBy; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }
     public LocalDateTime getDate() { return date; }
     public EventStatus getStatus() { return status; }
+    public String getArtworkKey() { return artworkKey; }
 }
