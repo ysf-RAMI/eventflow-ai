@@ -96,4 +96,27 @@ describe('renderMarkdown — safe AI reply rendering', () => {
     expect(html).not.toContain('<b>');
     expect(html).toContain('&lt;b&gt;');
   });
+
+  it('renders CRLF documents (backend policy files use Windows line endings)', () => {
+    // Regression: a trailing "\r" made the heading regex fail and the block
+    // scanner stall on the same line forever (infinite loop / heap OOM).
+    const html = renderMarkdown('# Title\r\n\r\n## Section\r\nBody text.\r\n');
+    expect(html).toContain('<h3>Title</h3>');
+    expect(html).toContain('<h4>Section</h4>');
+    expect(html).toContain('<p>Body text.</p>');
+  });
+
+  it('treats a bare CR line ending like a normal line break', () => {
+    const html = renderMarkdown('# Title\rBody text.\r');
+    expect(html).toContain('<h3>Title</h3>');
+    expect(html).toContain('<p>Body text.</p>');
+  });
+
+  it('emits a stray pipe line as a paragraph instead of stalling on it', () => {
+    // Regression: a "|" line that starts no valid table blocked the scanner
+    // forever. It must be consumed as text.
+    const html = renderMarkdown('choice A | choice B\n\nAfter.');
+    expect(html).toContain('choice A | choice B');
+    expect(html).toContain('<p>After.</p>');
+  });
 });

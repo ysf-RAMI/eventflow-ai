@@ -57,7 +57,11 @@ const isTableDivider = (row: string): boolean =>
  * and div.table-wrap around tables for horizontal scroll on narrow screens.
  */
 export function renderMarkdown(text: string): string {
-  const escaped = text
+  // Normalize CRLF/CR first: "\r" is a JS line terminator, so without this a
+  // trailing "\r" makes the heading regex fail and the paragraph scanner
+  // below could stall on the same line forever.
+  const normalized = text.replace(/\r\n?/g, '\n');
+  const escaped = normalized
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -144,6 +148,13 @@ export function renderMarkdown(text: string): string {
       lines[i].trim() &&
       !/^\s*(#{1,3}\s|[-*]\s|\d+[.)]\s|```|\|)/.test(lines[i])
     ) {
+      para.push(lines[i]);
+      i++;
+    }
+    if (para.length === 0) {
+      // The line carries a block marker the branches above did not consume
+      // (e.g. a "|" line that is not a table). Emit it as its own paragraph so
+      // the outer loop always advances — never re-scan the same line.
       para.push(lines[i]);
       i++;
     }
