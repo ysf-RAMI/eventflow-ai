@@ -2,6 +2,7 @@ import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } fr
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AgentApi, AgentError } from '../../core/api/agent.api';
+import { renderMarkdown } from '../../core/markdown';
 import { AuthService } from '../../core/auth/auth.service';
 import { ChatResponse } from '../../core/models';
 
@@ -260,6 +261,45 @@ const SUGGESTIONS = [
     }
     .assistant-bubble ::ng-deep a { color: var(--signal-text); }
 
+    /* Block elements produced by core/markdown.ts */
+    .assistant-bubble ::ng-deep p { margin: 0 0 var(--space-2); }
+    .assistant-bubble ::ng-deep > :last-child { margin-bottom: 0; }
+    .assistant-bubble ::ng-deep h3,
+    .assistant-bubble ::ng-deep h4,
+    .assistant-bubble ::ng-deep h5 {
+      margin: var(--space-3) 0 var(--space-1);
+      font-family: var(--font-display);
+      font-weight: 550; line-height: 1.3;
+    }
+    .assistant-bubble ::ng-deep h3 { font-size: var(--fs-section); }
+    .assistant-bubble ::ng-deep h4 { font-size: var(--fs-body); }
+    .assistant-bubble ::ng-deep h5 { font-size: var(--fs-secondary); color: var(--ink-dim); }
+    .assistant-bubble ::ng-deep ul,
+    .assistant-bubble ::ng-deep ol { margin: 0 0 var(--space-2); padding-left: var(--space-5); }
+    .assistant-bubble ::ng-deep li { margin-bottom: var(--space-1); }
+    .assistant-bubble ::ng-deep pre {
+      background: var(--surface-3); border: 1px solid var(--line);
+      border-radius: var(--radius-md); padding: var(--space-3);
+      overflow-x: auto; margin: 0 0 var(--space-2);
+    }
+    .assistant-bubble ::ng-deep pre code { background: transparent; padding: 0; }
+    .assistant-bubble ::ng-deep .table-wrap { overflow-x: auto; margin: 0 0 var(--space-2); }
+    .assistant-bubble ::ng-deep table {
+      border-collapse: collapse; width: 100%; font-size: var(--fs-secondary);
+    }
+    .assistant-bubble ::ng-deep th,
+    .assistant-bubble ::ng-deep td {
+      text-align: left; padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--line); vertical-align: top;
+    }
+    .assistant-bubble ::ng-deep th {
+      font-weight: 600; color: var(--ink-dim);
+      font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase;
+      letter-spacing: 0.05em; border-bottom-color: var(--line-strong);
+    }
+    .assistant-bubble ::ng-deep tbody tr:last-child td { border-bottom: 0; }
+
+
     .pending .dot {
       display: inline-block; width: 6px; height: 6px; border-radius: 50%;
       background: var(--ink-faint); margin-right: 5px;
@@ -462,18 +502,9 @@ export class AssistantPage implements OnInit {
     });
   }
 
-  /** Escape HTML, then apply a small safe subset: **bold**, `code`, [n] citations, links. */
+  /** Safe Markdown rendering (see core/markdown.ts): escaped first, allowlist second. */
   protected formatReply(text: string): string {
-    const esc = text
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\[(\d{1,2})\]/g, '<sup class="cite">[$1]</sup>')
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-      .replace(/\n/g, '<br>');
-    return esc;
+    return renderMarkdown(text);
   }
 
   protected sourceSummary(m: Message): string {
