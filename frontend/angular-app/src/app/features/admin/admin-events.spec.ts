@@ -121,3 +121,49 @@ describe('AdminEventsPage — workspace list', () => {
     expect(cmp['loading']()).toBe(false);
   });
 });
+
+describe('AdminEventsPage — title filter', () => {
+  // The list filter is client-side over rows(); seed the rows signal directly
+  // — no HTTP, no routing. Regression: `filtered` is a computed() and a plain
+  // (non-signal) `query` property left the filter permanently showing the
+  // unfiltered list.
+  function pageWith(rows: EventResponse[]): AdminEventsPage {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: EventsApi, useValue: { manage: vi.fn(() => of(rows)) } },
+        { provide: SeatsApi, useValue: { availability: vi.fn(() => of({ eventId: 'x', total: 0, available: 0, held: 0, sold: 0 })) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(AdminEventsPage);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+    fixture.destroy();
+    return cmp;
+  }
+
+  it('shows every event when the filter is empty', () => {
+    const cmp = pageWith([draft, published]);
+    expect(cmp['filtered']()).toHaveLength(2);
+  });
+
+  it('keeps only matching titles when a filter is typed', () => {
+    const cmp = pageWith([draft, published]);
+    cmp['query'].set('gala');
+    expect(cmp['filtered']().map((r) => r.event.id)).toEqual(['e-1']);
+  });
+
+  it('keeps nothing when no title matches the filter', () => {
+    const cmp = pageWith([draft, published]);
+    cmp['query'].set('non-matching');
+    expect(cmp['filtered']()).toHaveLength(0);
+  });
+
+  it('re-evaluates when the filter changes (reactive dependency, not a stale computed)', () => {
+    const cmp = pageWith([draft, published]);
+    cmp['query'].set('gala');
+    expect(cmp['filtered']()).toHaveLength(1);
+    cmp['query'].set('');
+    expect(cmp['filtered']()).toHaveLength(2);
+  });
+});

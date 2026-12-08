@@ -42,7 +42,7 @@ interface Row {
     @if (rows().length > 3) {
       <div class="search">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="search" [(ngModel)]="query" placeholder="Filter events…" aria-label="Filter events" />
+        <input type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Filter events…" aria-label="Filter events" />
       </div>
     }
 
@@ -53,7 +53,7 @@ interface Row {
     } @else if (rows().length === 0) {
       <app-state-block kind="empty" title="No events yet" actionLabel="Create event" actionLink="/admin/events/new" />
     } @else if (filtered().length === 0) {
-      <app-state-block kind="empty" title="No events match your filter" actionLabel="Clear filter" (action)="query = ''" />
+      <app-state-block kind="empty" title="No events match your filter" actionLabel="Clear filter" (action)="query.set('')" />
     } @else {
       <ul class="list">
         @for (r of filtered(); track r.event.id) {
@@ -146,7 +146,10 @@ export class AdminEventsPage implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
   protected readonly artworkEvent = signal<EventResponse | null>(null);
-  protected query = '';
+  // A signal, not a plain property: `filtered` is a computed() and only
+  // re-evaluates when a reactive dependency changes — a plain `query` left
+  // the admin filter permanently showing the unfiltered list.
+  protected readonly query = signal('');
 
   protected openArtwork(event: EventResponse): void {
     this.artworkEvent.set(event);
@@ -160,7 +163,7 @@ export class AdminEventsPage implements OnInit {
   }
 
   protected readonly filtered = computed(() => {
-    const q = this.query.trim().toLowerCase();
+    const q = this.query().trim().toLowerCase();
     if (!q) return this.rows();
     return this.rows().filter((r) => r.event.title.toLowerCase().includes(q));
   });
