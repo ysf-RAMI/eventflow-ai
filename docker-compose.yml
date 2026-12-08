@@ -286,6 +286,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      GROQ_MAX_TOKENS: ${GROQ_MAX_TOKENS:-2000}
       CATALOG_MCP_URL: http://catalog-service:8081
       INVENTORY_MCP_URL: http://inventory-service:8082
       BOOKING_MCP_URL: http://booking-service:8083
