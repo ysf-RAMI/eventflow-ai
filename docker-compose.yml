@@ -301,6 +301,10 @@ services:
         condition: service_healthy
       catalog-service:
         condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
       config-server:
         condition: service_healthy
     healthcheck: *app-healthcheck
