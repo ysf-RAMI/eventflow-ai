@@ -13,13 +13,13 @@
   --ef-line-strong: #c9cfd8;
   --ef-ink: #171a21;
   --ef-ink-dim: #596273;
-  --ef-ink-faint: #737d8c;
+  --ef-ink-faint: #68727e; /* AA on white (4.89:1) — matches app --ink-faint */
   --ef-signal: #d9ff3d;
   --ef-signal-ink: #171a05;
   --ef-signal-text: #667d00;
   --ef-charcoal: #1c2026;
   --ef-charcoal-hover: #2c323b;
-  --ef-success: #1b7f4b;
+  --ef-success: #136a3d;
   --ef-success-dim: #e3f3ea;
   --ef-warning: #935f00;
   --ef-warning-dim: #fbf1dd;
