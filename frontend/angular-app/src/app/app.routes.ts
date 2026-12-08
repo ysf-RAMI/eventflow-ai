@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, adminGuard, authInitGuard } from './core/auth/auth.guard';
+import { unsavedChangesGuard } from './features/admin/admin-event-edit';
 import { PublicLayout } from './layouts/public-layout';
 import { AdminLayout } from './layouts/admin-layout';
 import { ForbiddenPage } from './features/shared/forbidden';
@@ -23,6 +24,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin-event-new').then((m) => m.AdminEventNewPage),
         title: 'Create event — EventFlow',
         data: { title: 'Create event' },
+      },
+      {
+        path: 'events/:eventId/edit',
+        loadComponent: () => import('./features/admin/admin-event-edit').then((m) => m.AdminEventEditPage),
+        canDeactivate: [unsavedChangesGuard],
+        title: 'Edit event — EventFlow',
+        data: { title: 'Edit event' },
       },
     ],
   },

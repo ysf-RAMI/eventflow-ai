@@ -36,7 +36,7 @@ interface Row {
     </header>
 
     <div class="banner banner-info" role="note">
-      Drafts are visible here for management. Customers only ever see published events.
+      Drafts are visible here for management and can be edited before publishing. Customers only ever see published events.
     </div>
 
     @if (rows().length > 3) {
@@ -68,6 +68,9 @@ interface Row {
                 <span class="meta num seats">{{ av.available }}/{{ av.total }} seats</span>
               }
               <app-status-badge kind="event" [status]="r.event.status" />
+              @if (r.event.status === 'DRAFT') {
+                <a class="btn btn-quiet btn-sm" [routerLink]="['/admin/events', r.event.id, 'edit']">Edit</a>
+              }
               <button type="button" class="btn btn-quiet btn-sm" (click)="openArtwork(r.event)">Artwork</button>
               <a class="btn btn-quiet btn-sm" [routerLink]="['/events', r.event.id]" target="_blank" rel="noopener">Open ↗</a>
             </div>

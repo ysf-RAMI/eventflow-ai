@@ -10,8 +10,9 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { EventArtwork } from '../../shared/event-artwork';
 
 /**
- * Create → publish in one session. Drafts cannot be reopened (G-05): once you
- * leave this page an unpublished draft is unreachable, so we warn on navigate-away.
+ * Create → publish in one session. If publishing fails (or is skipped), the
+ * draft is kept and can be reopened later from the admin events list via
+ * /admin/events/:id/edit.
  * Right rail shows a live preview built from the same generative artwork the
  * public site will use.
  */
@@ -45,11 +46,12 @@ import { EventArtwork } from '../../shared/event-artwork';
             <app-status-badge kind="event" status="DRAFT" />
             <h2>Draft saved — {{ r.title }}</h2>
           </div>
-          <p class="meta">This draft exists only in this session. Publish or delete it before leaving — drafts cannot be reopened.</p>
+          <p class="meta">If you leave a draft unpublished, it stays in your events list — reopen it any time to edit or publish.</p>
           <div class="actions">
             <button class="btn btn-primary" type="button" (click)="publish()" [disabled]="publishing()">
               {{ publishing() ? 'Publishing…' : 'Publish event' }}
             </button>
+            <a class="btn btn-secondary" [routerLink]="['/admin/events', r.id, 'edit']">Edit draft</a>
             <button class="btn btn-danger" type="button" (click)="askDelete.set(true)">Delete draft</button>
           </div>
           @if (publishError()) {
@@ -92,7 +94,7 @@ import { EventArtwork } from '../../shared/event-artwork';
             <ul class="publish-facts">
               <li>Publishing puts the event on the public site immediately.</li>
               <li>Seat inventory is generated automatically — sections, labels and prices aren't chosen here.</li>
-              <li>Drafts can't be reopened through the API, so this form publishes in one step.</li>
+              <li>Drafts stay in your events list — reopen and edit them any time before publishing.</li>
             </ul>
             @if (saveError()) {
               <div class="banner banner-danger" role="alert">{{ saveError() }}</div>
