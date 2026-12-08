@@ -46,10 +46,9 @@
 
 ## Remaining follow-ups (honest list)
 
-1. **AI answer with table not yet re-captured** — verify a live assistant reply containing a Markdown table through the safe renderer and update `VISUAL_QA.md` (capture script exists; Groq TPM limits make live LLM runs intermittent).
-2. Backend test runs for the remaining services (inventory, booking, payment, gateway) — catalog suite verified this pass.
-3. AI conversation persistence/streaming (currently stateless) — backend design required first.
-4. Single-node dev setup: no scaling, clustering, or object storage configured.
+1. Backend test runs for the remaining services (inventory, booking, payment, gateway) — the catalog suite was verified this pass.
+2. AI conversation persistence/streaming (currently stateless) — backend design required first.
+3. Single-node dev setup: no scaling, clustering, or object storage configured.
 
 Historical design-phase documents live in `docs/frontend/redesign/` and are marked superseded; they describe the retired dark V2 design.
 
