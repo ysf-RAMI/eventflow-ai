@@ -38,7 +38,7 @@
 
 ## Final remediation verification — 2026-12-08
 
-- Backend tests: `catalog-service` `mvn test` (Dockerized Maven 3.9.9 / JDK 21) — PASS.
+- Backend tests: `mvn test` (Dockerized Maven 3.9.9 / JDK 21) — **all services PASS**: catalog, inventory, booking (16/16, against the live booking DB + Keycloak), payment, api-gateway. The three DB/IdP-bound context tests require the compose stack running (`SPRING_DATASOURCE_URL` + issuer overrides point them at the compose network).
 - Frontend: production build SUCCESS; unit tests 84/84 across 12 files.
 - Accessibility: axe-core scans across guest, customer, admin (incl. draft editor, artwork dialog) and Keycloak (login, registration, forgot password) surfaces at 1440 and 390 — **0 violations** after fixing the mobile nav link name, the 768px admin row overflow, and the Keycloak back-to-sign-in touch target.
 - Responsive: no horizontal overflow and no console errors at 320–1920 px including authenticated customer and admin states (`RESPONSIVE_CHECK.md`).
@@ -46,9 +46,8 @@
 
 ## Remaining follow-ups (honest list)
 
-1. Backend test runs for the remaining services (inventory, booking, payment, gateway) — the catalog suite was verified this pass.
-2. AI conversation persistence/streaming (currently stateless) — backend design required first.
-3. Single-node dev setup: no scaling, clustering, or object storage configured.
+1. AI conversation persistence/streaming (currently stateless) — backend design required first.
+2. Single-node dev setup: no scaling, clustering, or object storage configured.
 
 Historical design-phase documents live in `docs/frontend/redesign/` and are marked superseded; they describe the retired dark V2 design.
 
