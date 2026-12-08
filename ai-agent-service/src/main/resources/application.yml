@@ -19,6 +19,7 @@ spring:
         # under the Groq free-tier 8000 TPM ceiling (tool schemas + system
         # prompt alone are ~4.5k tokens).
         max-completion-tokens: ${GROQ_MAX_TOKENS:2000}
+        reasoning-effort: ${GROQ_REASONING_EFFORT:low}
         replay-reasoning-content: false
     model:
       embedding: transformers
