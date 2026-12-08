@@ -39,7 +39,7 @@ remediations requested by the independent final review. This supersedes
 
 - Angular production build: SUCCESS (`npx ng build`)
 - Frontend unit tests: 84/84 passing (`npx ng test --watch=false`, two consecutive clean runs)
-- Backend tests: catalog-service `mvn test` via Dockerized Maven — see `docs/frontend/EXECUTION_STATE.md`
+- Backend tests: `mvn test` (Dockerized Maven 3.9.9 / JDK 21) — all services PASS (catalog, inventory, booking 16/16, payment, api-gateway; DB/IdP-bound context tests run against the compose stack)
 - Accessibility: axe-core 0 violations across customer/admin/Keycloak surfaces (desktop 1440 + mobile 390) — `docs/frontend/ACCESSIBILITY_AXE_REPORT.md`
 - Responsive: no horizontal overflow 320–1920 px incl. authenticated states — `docs/frontend/RESPONSIVE_CHECK.md`
 - Dark-residue audit: PASS — UI surfaces clean; only artwork-scoped dark treatments remain (intentional)
