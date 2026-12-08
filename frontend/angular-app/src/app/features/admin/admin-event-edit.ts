@@ -1,8 +1,9 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink, CanDeactivateFn } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { EventsApi } from '../../core/api/events.api';
-import { EventResponse } from '../../core/models';
+import { SeatsApi } from '../../core/api/seats.api';
+import { EventResponse, SeatResponse } from '../../core/models';
 import { APP_CONFIG } from '../../core/config';
 import { formatEventDateTime, formatEventDateShort } from '../../core/format';
 import { StatusBadge } from '../../shared/status-badge';
@@ -27,6 +28,7 @@ export const unsavedChangesGuard: CanDeactivateFn<UnsavedChanges> = (component) 
  * Published events are immutable by API contract and show an explanatory state
  * instead of the form. Unsaved edits are protected by unsavedChangesGuard.
  */
+
 @Component({
   selector: 'app-admin-event-edit',
   imports: [RouterLink, FormsModule, StatusBadge, StateBlock, ConfirmDialog, EventArtwork],
@@ -53,19 +55,125 @@ export const unsavedChangesGuard: CanDeactivateFn<UnsavedChanges> = (component) 
         (action)="goToList()"
       />
     } @else if (event(); as ev) {
-      @if (ev.status !== 'DRAFT') {
+      @if (ev.status !== 'DRAFT' && ev.status !== 'PUBLISHED') {
         <section class="panel locked" aria-live="polite">
           <app-status-badge kind="event" [status]="ev.status" />
-          <h2>Published events can no longer be edited</h2>
-          <p class="meta">
-            Once an event is published its details and seat inventory are fixed, so the API only
-            allows editing drafts. You can still manage its artwork.
-          </p>
+          <h2>This event cannot be edited</h2>
           <div class="actions">
             <a class="btn btn-primary" [routerLink]="['/events', ev.id]" target="_blank" rel="noopener">View public page ↗</a>
             <a class="btn btn-secondary" routerLink="/admin/events">Back to all events</a>
           </div>
         </section>
+      } @else if (ev.status === 'PUBLISHED') {
+        <div class="editor">
+          <div class="col-form">
+            <form class="panel form" (ngSubmit)="savePublishedDescription()" novalidate>
+              <section class="form-section">
+                <h2>Event details</h2>
+                <p class="meta" style="margin-bottom: var(--space-4);">
+                  Published events keep their title, date and existing bookings. The description
+                  below can still be corrected.
+                </p>
+                <div class="field">
+                  <label for="title">Title</label>
+                  <input id="title" name="title" type="text" [value]="ev.title" disabled readonly />
+                  <span class="hint">Fixed after publish.</span>
+                </div>
+                <div class="field">
+                  <label for="date">Date and time</label>
+                  <input id="date" name="date" type="datetime-local" [value]="toInputDate(ev.date)" disabled readonly />
+                  <span class="hint">{{ timezoneLabel }} — fixed after publish.</span>
+                </div>
+                <div class="field">
+                  <label for="description">Description</label>
+                  <textarea id="description" name="description" [(ngModel)]="publishedDescription" rows="6" maxlength="2000"></textarea>
+                  <span class="hint num" style="align-self: flex-end;">{{ publishedDescription.length }}/2000</span>
+                </div>
+              </section>
+              <section class="form-section">
+                <h2>Saving</h2>
+                @if (savedAt()) {
+                  <div class="banner banner-success" role="status">Changes saved.</div>
+                }
+                @if (saveError()) {
+                  <div class="banner banner-danger" role="alert">{{ saveError() }}</div>
+                }
+                <div class="actions">
+                  <button class="btn btn-primary" type="submit" [disabled]="saving()">
+                    {{ saving() ? 'Saving…' : 'Save description' }}
+                  </button>
+                  <a class="btn btn-ghost" routerLink="/admin/events">Close</a>
+                </div>
+              </section>
+            </form>
+
+            <section class="panel form" style="margin-top: var(--space-6);">
+              <h2>Seat prices</h2>
+              <p class="meta" style="margin-bottom: var(--space-4);">
+                Change the price of seats that are still available. Held and sold seats keep the
+                price their booking was made with.
+              </p>
+              @if (seatsLoading()) {
+                <app-state-block kind="loading" [height]="160" />
+              } @else if (seatError()) {
+                <div class="banner banner-danger" role="alert">{{ seatError() }}</div>
+                <button class="btn btn-secondary btn-sm" type="button" (click)="loadSeats()">Retry</button>
+              } @else {
+                <div class="price-rows" role="group" aria-label="Seat prices">
+                  @for (row of seatRows(); track row.label) {
+                    <div class="price-row">
+                      <span class="num seat-label">{{ row.label }}</span>
+                      <span class="meta">{{ row.statusLabel }}</span>
+                      @if (row.editable) {
+                        <input
+                          class="price-input num"
+                          [attr.aria-label]="'Price for seat ' + row.label"
+                          type="number" min="0" step="0.01"
+                          [ngModel]="row.priceInput"
+                          (ngModelChange)="setPriceInput(row.label, $event)"
+                        />
+                      } @else {
+                        <span class="num price-fixed">{{ row.priceInput }}</span>
+                      }
+                    </div>
+                  }
+                </div>
+                @if (priceSaved()) {
+                  <div class="banner banner-success" role="status">Seat prices updated.</div>
+                }
+                @if (priceError()) {
+                  <div class="banner banner-danger" role="alert">{{ priceError() }}</div>
+                }
+                <div class="actions" style="margin-top: var(--space-4);">
+                  <button class="btn btn-primary" type="button" (click)="savePrices()" [disabled]="savingPrices()">
+                    {{ savingPrices() ? 'Saving…' : 'Save price changes' }}
+                  </button>
+                </div>
+              }
+            </section>
+          </div>
+
+          <aside class="preview" aria-label="Live preview">
+            <p class="eyebrow" style="margin-bottom: var(--space-4);">Preview</p>
+            <article class="preview-card">
+              <app-event-artwork
+                [eventId]="ev.id"
+                [title]="ev.title"
+                [date]="ev.date"
+                [artworkUrl]="ev.artworkUrl"
+                [showDate]="false"
+                [showTitle]="false"
+              />
+              <div class="preview-body">
+                <h3>{{ ev.title }}</h3>
+                <p class="meta num">{{ formatEventDateTimeStr(ev.date) }}</p>
+                @if (publishedDescription) {
+                  <p class="meta preview-desc">{{ publishedDescription.slice(0, 140) }}{{ publishedDescription.length > 140 ? '…' : '' }}</p>
+                }
+              </div>
+            </article>
+          </aside>
+        </div>
       } @else {
         <div class="editor">
           <form class="panel form" (ngSubmit)="save()" novalidate>
@@ -169,6 +277,22 @@ export const unsavedChangesGuard: CanDeactivateFn<UnsavedChanges> = (component) 
     .actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 
     .preview { position: sticky; top: 88px; }
+    .col-form { min-width: 0; }
+
+    .price-rows { display: flex; flex-direction: column; gap: var(--space-2); max-height: 420px; overflow-y: auto; padding-right: var(--space-2); }
+    .price-row {
+      display: grid; grid-template-columns: 56px 1fr 120px; align-items: center; gap: var(--space-3);
+      padding: var(--space-1) 0; border-bottom: 1px solid var(--line);
+    }
+    .price-row:last-child { border-bottom: 0; }
+    .seat-label { font-weight: 600; }
+    .price-input {
+      font-family: var(--font-mono); font-size: var(--fs-secondary);
+      border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+      padding: var(--space-1) var(--space-2); color: var(--ink); background: var(--surface);
+    }
+    .price-input:focus { outline: none; border-color: var(--signal-edge); box-shadow: 0 0 0 3px var(--signal-dim); }
+    .price-fixed { color: var(--ink-faint); }
     .preview-card {
       background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
       overflow: hidden;
@@ -213,7 +337,130 @@ export class AdminEventEditPage implements OnInit, UnsavedChanges {
 
   private initial = { title: '', date: '', description: '' };
 
+  // Published-event editing: description + AVAILABLE seat prices.
+  protected publishedDescription = '';
+  private publishedInitial = '';
+  protected readonly seatsLoading = signal(false);
+  protected readonly seatError = signal('');
+  protected readonly savingPrices = signal(false);
+  protected readonly priceSaved = signal(false);
+  protected readonly priceError = signal('');
+  private readonly seatsApi = inject(SeatsApi);
+  private readonly seatRowsSignal = signal<SeatResponse[]>([]);
+  private readonly priceInputs = signal<Record<string, string>>({});
+
+  /** Seat map rows with editable price inputs for AVAILABLE seats only. */
+  protected readonly seatRows = computed(() => {
+    const inputs = this.priceInputs();
+    return this.seatRowsSignal().map((s) => ({
+      label: s.label,
+      statusLabel: s.status === 'AVAILABLE' ? 'Available' : s.status === 'HELD' ? 'Held' : 'Sold',
+      editable: s.status === 'AVAILABLE',
+      priceInput: inputs[s.label] ?? this.centsToUnits(s.priceCents),
+      priceCents: s.priceCents,
+      status: s.status,
+    }));
+  });
+
+  protected loadSeats(): void {
+    const ev = this.event();
+    if (!ev) return;
+    this.seatsLoading.set(true);
+    this.seatError.set('');
+    this.seatsApi.list(ev.id).subscribe({
+      next: (seats) => {
+        this.seatRowsSignal.set(seats);
+        this.priceInputs.set({});
+        this.seatsLoading.set(false);
+      },
+      error: () => {
+        this.seatsLoading.set(false);
+        this.seatError.set('Seat data could not be loaded.');
+      },
+    });
+  }
+
+  protected setPriceInput(label: string, value: string | number): void {
+    this.priceInputs.update((m) => ({ ...m, [label]: String(value) }));
+  }
+
+  protected savePrices(): void {
+    const ev = this.event();
+    if (!ev || this.savingPrices()) return;
+    const changes: { label: string; priceCents: number }[] = [];
+    for (const row of this.seatRows()) {
+      const raw = this.priceInputs()[row.label];
+      if (raw === undefined || !row.editable) continue;
+      const units = Number(raw);
+      if (!Number.isFinite(units) || units < 0) {
+        this.priceError.set(`Price for seat ${row.label} must be a non-negative number.`);
+        return;
+      }
+      const cents = Math.round(units * 100);
+      if (cents !== row.priceCents) changes.push({ label: row.label, priceCents: cents });
+    }
+    if (changes.length === 0) {
+      this.priceSaved.set(false);
+      this.priceError.set('');
+      return;
+    }
+    this.savingPrices.set(true);
+    this.priceError.set('');
+    this.priceSaved.set(false);
+    this.eventsApi.setSeatPrices(ev.id, changes).subscribe({
+      next: (res) => {
+        this.savingPrices.set(false);
+        if (res.unknownLabels.length > 0) {
+          this.priceError.set(`Some seats were not found: ${res.unknownLabels.join(', ')}.`);
+        }
+        this.priceSaved.set(res.unknownLabels.length === 0);
+        this.loadSeats();
+      },
+      error: (err) => {
+        this.savingPrices.set(false);
+        this.priceError.set(
+          err.status === 503 || err.status === 0
+            ? 'The seat service is unavailable right now. Try again shortly.'
+            : this.errMsg(err, 'The price changes could not be saved.'),
+        );
+      },
+    });
+  }
+
+  protected savePublishedDescription(): void {
+    const ev = this.event();
+    if (!ev || this.saving()) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    this.savedAt.set(false);
+    // Title and date must echo the current values (published events are fixed there).
+    this.eventsApi
+      .update(ev.id, {
+        title: ev.title,
+        description: this.publishedDescription.trim() || null,
+        date: ev.date.slice(0, 19),
+      })
+      .subscribe({
+        next: (updated) => {
+          this.saving.set(false);
+          this.event.set(updated);
+          this.publishedInitial = this.publishedDescription;
+          this.savedAt.set(true);
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.saveError.set(this.errMsg(err, 'The changes could not be saved.'));
+        },
+      });
+  }
+
+  private centsToUnits(cents: number): string {
+    return (cents / 100).toFixed(2);
+  }
+
   ngOnInit(): void {
+    // Guard against double initialisation (manual + change-detection driven).
+    if (this.event() || this.notFound()) return;
     const id = this.route.snapshot.paramMap.get('eventId');
     if (!id) {
       this.notFound.set(true);
@@ -228,6 +475,10 @@ export class AdminEventEditPage implements OnInit, UnsavedChanges {
           this.date = this.toInputDate(ev.date);
           this.description = ev.description ?? '';
           this.initial = { title: this.title, date: this.date, description: this.description };
+        } else if (ev.status === 'PUBLISHED') {
+          this.publishedDescription = ev.description ?? '';
+          this.publishedInitial = this.publishedDescription;
+          this.loadSeats();
         }
         this.loading.set(false);
       },
@@ -240,8 +491,11 @@ export class AdminEventEditPage implements OnInit, UnsavedChanges {
 
   /** Checked by unsavedChangesGuard before any in-app navigation away. */
   hasUnsavedChanges(): boolean {
+    if (!this.event()) return false;
+    if (this.event()!.status === 'PUBLISHED') {
+      return this.publishedDescription !== this.publishedInitial;
+    }
     return (
-      !!this.event() &&
       this.event()!.status === 'DRAFT' &&
       (this.title !== this.initial.title ||
         this.date !== this.initial.date ||
@@ -311,7 +565,7 @@ export class AdminEventEditPage implements OnInit, UnsavedChanges {
   }
 
   /** ISO datetime → datetime-local value (yyyy-MM-ddTHH:mm). */
-  private toInputDate(iso: string): string {
+  protected toInputDate(iso: string): string {
     return iso.slice(0, 16);
   }
 
@@ -322,6 +576,11 @@ export class AdminEventEditPage implements OnInit, UnsavedChanges {
 
   protected previewDateLabel(): string {
     return this.date ? formatEventDateShort(this.toApiDate(this.date)) : formatEventDateTime(this.event()?.date ?? '');
+  }
+
+  /** Format an ISO datetime string directly (for published events). */
+  protected formatEventDateTimeStr(iso: string): string {
+    return formatEventDateTime(iso ?? '');
   }
 
   private errMsg(err: { status?: number }, fallback: string): string {

@@ -42,6 +42,17 @@ export class EventsApi {
     return this.http.put<EventResponse>(`${this.base}/${id}`, body);
   }
 
+  /** Admin price update for AVAILABLE seats (prices in cents); inventory skips HELD/SOLD. */
+  setSeatPrices(
+    id: string,
+    prices: { label: string; priceCents: number }[],
+  ): Observable<{ eventId: string; updated: number; skipped: number; unknownLabels: string[] }> {
+    return this.http.put<{ eventId: string; updated: number; skipped: number; unknownLabels: string[] }>(
+      `${this.base}/${id}/seat-prices`,
+      { prices },
+    );
+  }
+
   publish(id: string): Observable<EventResponse> {
     return this.http.post<EventResponse>(`${this.base}/${id}/publish`, {});
   }

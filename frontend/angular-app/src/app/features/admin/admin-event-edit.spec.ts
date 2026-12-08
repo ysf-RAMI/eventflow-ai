@@ -9,7 +9,8 @@ import {
 import { of, throwError } from 'rxjs';
 import { AdminEventEditPage, unsavedChangesGuard } from './admin-event-edit';
 import { EventsApi } from '../../core/api/events.api';
-import { EventResponse } from '../../core/models';
+import { SeatsApi } from '../../core/api/seats.api';
+import { EventResponse, SeatResponse } from '../../core/models';
 
 const draft: EventResponse = {
   id: 'e-1',
@@ -23,12 +24,23 @@ const draft: EventResponse = {
 
 const published: EventResponse = { ...draft, status: 'PUBLISHED' };
 
+const seat = (label: string, status: SeatResponse['status'], priceCents: number): SeatResponse => ({
+  id: `s-${label}`,
+  eventId: 'e-1',
+  label,
+  section: 'GENERAL',
+  priceCents,
+  status,
+});
+
 describe('AdminEventEditPage — draft journey', () => {
   let eventsApi: {
     get: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     publish: ReturnType<typeof vi.fn>;
+    setSeatPrices: ReturnType<typeof vi.fn>;
   };
+  let seatsApi: { list: ReturnType<typeof vi.fn> };
   let fixture: ReturnType<typeof TestBed.createComponent<AdminEventEditPage>>;
 
   function setup(getResult: () => ReturnType<EventsApi['get']>): void {
@@ -36,12 +48,15 @@ describe('AdminEventEditPage — draft journey', () => {
       get: vi.fn(getResult),
       update: vi.fn(),
       publish: vi.fn(),
+      setSeatPrices: vi.fn(),
     };
+    seatsApi = { list: vi.fn(() => of([])) };
 
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: EventsApi, useValue: eventsApi },
+        { provide: SeatsApi, useValue: seatsApi },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ eventId: 'e-1' }) } },
@@ -52,7 +67,7 @@ describe('AdminEventEditPage — draft journey', () => {
   }
 
   function loaded(): AdminEventEditPage {
-    fixture.componentInstance.ngOnInit();
+    // detectChanges alone triggers ngOnInit exactly once
     fixture.detectChanges();
     return fixture.componentInstance;
   }
@@ -110,11 +125,57 @@ describe('AdminEventEditPage — draft journey', () => {
     expect(cmp['publishError']()).toContain('seat provisioning');
   });
 
-  it('shows the locked state for published events', () => {
+  it('shows the editable published state: description + seat prices (no locked state)', () => {
     setup(() => of(published));
+    seatsApi.list.mockReturnValue(of([seat('A1', 'AVAILABLE', 10000), seat('A2', 'SOLD', 12000)]));
     const cmp = loaded();
-    expect(cmp['event']()?.status).toBe('PUBLISHED');
+    expect(cmp['publishedDescription']).toBe('Old description');
+    expect(cmp['seatRows']().length).toBe(2);
+    expect(cmp['seatRows']()[0].editable).toBe(true);
+    expect(cmp['seatRows']()[0].priceInput).toBe('100.00');
+    expect(cmp['seatRows']()[1].editable).toBe(false);
     expect(cmp.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('saves a published description via PUT echoing the fixed title and date', () => {
+    setup(() => of(published));
+    eventsApi.update.mockReturnValue(of(published));
+    const cmp = loaded();
+    cmp['publishedDescription'] = 'Updated description';
+    expect(cmp.hasUnsavedChanges()).toBe(true);
+    cmp['savePublishedDescription']();
+    expect(eventsApi.update).toHaveBeenCalledWith('e-1', {
+      title: 'Old title',
+      description: 'Updated description',
+      date: '2027-05-20T19:30:00',
+    });
+    expect(cmp['savedAt']()).toBe(true);
+    expect(cmp.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('sends only changed AVAILABLE seats to the price endpoint and reloads', () => {
+    setup(() => of(published));
+    seatsApi.list
+      .mockReturnValueOnce(of([seat('A1', 'AVAILABLE', 10000), seat('A2', 'AVAILABLE', 10000), seat('A3', 'HELD', 9000)]))
+      .mockReturnValue(of([seat('A1', 'AVAILABLE', 15000), seat('A2', 'AVAILABLE', 10000), seat('A3', 'HELD', 9000)]));
+    const cmp = loaded();
+    eventsApi.setSeatPrices.mockReturnValue(of({ eventId: 'e-1', updated: 1, skipped: 0, unknownLabels: [] }));
+    cmp['setPriceInput']('A1', '150'); // changed: 15000 cents
+    cmp['setPriceInput']('A2', '100.00'); // unchanged
+    // A3 is HELD: input ignored even if set
+    cmp['savePrices']();
+    expect(eventsApi.setSeatPrices).toHaveBeenCalledWith('e-1', [{ label: 'A1', priceCents: 15000 }]);
+    expect(cmp['priceSaved']()).toBe(true);
+  });
+
+  it('rejects a negative price input without calling the API', () => {
+    setup(() => of(published));
+    seatsApi.list.mockReturnValue(of([seat('A1', 'AVAILABLE', 10000)]));
+    const cmp = loaded();
+    cmp['setPriceInput']('A1', '-5');
+    cmp['savePrices']();
+    expect(eventsApi.setSeatPrices).not.toHaveBeenCalled();
+    expect(cmp['priceError']()).toContain('non-negative');
   });
 
   it('shows a not-found state when the event cannot be loaded', () => {
