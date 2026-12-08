@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { HttpEventType } from '@angular/common/http';
 import { EventsApi } from '../../core/api/events.api';
 import { EventResponse } from '../../core/models';
 import { APP_CONFIG } from '../../core/config';
@@ -9,12 +10,32 @@ import { StatusBadge } from '../../shared/status-badge';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { EventArtwork } from '../../shared/event-artwork';
 
+const ACCEPTED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const ACCEPTED_EXT = /\.(png|jpe?g|webp)$/i;
+const MAX_BYTES = 5 * 1024 * 1024;
+
+/** Magic-byte sniffing — never trust the extension alone (mirrors the backend). */
+function sniffImage(file: Blob): Promise<boolean> {
+  return file
+    .slice(0, 12)
+    .arrayBuffer()
+    .then((buf) => {
+      const b = new Uint8Array(buf);
+      const ascii = (from: number, to: number) => String.fromCharCode(...b.slice(from, to));
+      if (b.length >= 8 && b[0] === 0x89 && ascii(1, 4) === 'PNG') return true; // PNG
+      if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return true; // JPEG
+      if (b.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return true; // WebP
+      return false;
+    })
+    .catch(() => false);
+}
+
 /**
  * Create → publish in one session. If publishing fails (or is skipped), the
  * draft is kept and can be reopened later from the admin events list via
  * /admin/events/:id/edit.
- * Right rail shows a live preview built from the same generative artwork the
- * public site will use.
+ * Right rail shows a live preview built from the selected cover image, or the
+ * same generative artwork the public site will use.
  */
 @Component({
   selector: 'app-admin-event-new',
@@ -37,6 +58,17 @@ import { EventArtwork } from '../../shared/event-artwork';
             <p class="meta num">{{ dateLabel(r.date) }}</p>
           </div>
           <p class="meta">Seats and prices were generated automatically during publish and cannot be chosen.</p>
+          @if (uploadingArtwork()) {
+            <p class="meta" role="status" aria-live="polite" style="margin-top: var(--space-3);">Uploading cover image…</p>
+          }
+          @if (artworkError()) {
+            <div class="banner banner-danger" role="alert" style="margin-top: var(--space-4);">
+              {{ artworkError() }}
+            </div>
+            <div class="actions" style="margin-top: var(--space-3);">
+              <button class="btn btn-secondary" type="button" (click)="retryArtwork()">Retry artwork upload</button>
+            </div>
+          }
           <div class="actions">
             <a class="btn btn-primary" [routerLink]="['/events', r.id]" target="_blank" rel="noopener">View public page ↗</a>
             <a class="btn btn-secondary" routerLink="/admin/events/new">Create another</a>
@@ -57,6 +89,17 @@ import { EventArtwork } from '../../shared/event-artwork';
           @if (publishError()) {
             <div class="banner banner-danger" role="alert" style="margin-top: var(--space-4);">
               {{ publishError() }} The draft is retained — you can retry.
+            </div>
+          }
+          @if (uploadingArtwork()) {
+            <p class="meta" role="status" aria-live="polite" style="margin-top: var(--space-3);">Uploading cover image…</p>
+          }
+          @if (artworkError()) {
+            <div class="banner banner-danger" role="alert" style="margin-top: var(--space-4);">
+              {{ artworkError() }}
+            </div>
+            <div class="actions" style="margin-top: var(--space-3);">
+              <button class="btn btn-secondary" type="button" (click)="retryArtwork()">Retry artwork upload</button>
             </div>
           }
         }
@@ -87,6 +130,25 @@ import { EventArtwork } from '../../shared/event-artwork';
                         placeholder="What should attendees know? Line breaks are preserved."></textarea>
               <span class="hint num" style="align-self: flex-end;">{{ description.length }}/2000</span>
             </div>
+            <div class="field">
+              <label for="cover">Cover image</label>
+              <div class="cover-controls">
+                <label class="btn btn-secondary file-btn">
+                  {{ selectedFile() ? 'Change image' : 'Choose image' }}
+                  <input id="cover" type="file"
+                         accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                         (change)="onFile($event)" hidden />
+                </label>
+                @if (selectedFile()) {
+                  <button type="button" class="btn btn-quiet" (click)="clearFile()">Remove</button>
+                }
+              </div>
+              <span class="hint">Optional · PNG, JPEG or WebP · max 5 MB.</span>
+              @if (selectedFile(); as f) {
+                <span class="hint num">{{ f.name }} · {{ (f.size / 1024).toFixed(0) }} KB</span>
+              }
+              @if (imageError()) { <span class="error-text" role="alert">{{ imageError() }}</span> }
+            </div>
           </section>
 
           <section class="form-section">
@@ -115,6 +177,7 @@ import { EventArtwork } from '../../shared/event-artwork';
               [eventId]="previewId()"
               [title]="title || 'Untitled event'"
               [date]="previewDate()"
+              [artworkUrl]="previewObjectUrl()"
               [showDate]="false"
               [showTitle]="false"
             />
@@ -126,7 +189,7 @@ import { EventArtwork } from '../../shared/event-artwork';
               }
             </div>
           </article>
-          <p class="meta preview-note">The artwork matches the event title's theme — this is the poster customers will see.</p>
+          <p class="meta preview-note">{{ selectedFile() ? 'This is your selected cover image.' : 'No cover image selected — the poster matches the event title theme.' }}</p>
         </aside>
       </div>
     }
@@ -163,6 +226,8 @@ import { EventArtwork } from '../../shared/event-artwork';
       background: var(--signal); opacity: 0.7;
     }
     .actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+    .cover-controls { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+    .file-btn { cursor: pointer; display: inline-flex; align-items: center; }
 
     .preview { position: sticky; top: 88px; }
     .preview-card {
@@ -202,6 +267,14 @@ export class AdminEventNewPage implements OnInit, OnDestroy {
   protected readonly dateInvalid = signal(false);
   protected readonly timezoneLabel = APP_CONFIG.timezoneLabel;
 
+  // ---- cover image ----
+  protected readonly selectedFile = signal<File | null>(null);
+  protected readonly previewObjectUrl = signal<string | null>(null);
+  protected readonly imageError = signal('');
+  protected readonly uploadingArtwork = signal(false);
+  protected readonly artworkError = signal('');
+  private objectUrl: string | null = null;
+
   private beforeUnload = (e: BeforeUnloadEvent) => {
     const r = this.result();
     if (r && r.status === 'DRAFT') e.preventDefault();
@@ -213,6 +286,49 @@ export class AdminEventNewPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('beforeunload', this.beforeUnload);
+    this.revokePreview();
+  }
+
+  // ---- cover image handling ----
+
+  protected async onFile(event: Event): Promise<void> {
+    this.imageError.set('');
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+
+    if (!ACCEPTED_TYPES.has(file.type) && !ACCEPTED_EXT.test(file.name)) {
+      this.imageError.set('Choose a PNG, JPEG or WebP image.');
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      this.imageError.set('The image must be 5 MB or smaller.');
+      return;
+    }
+    const magicOk = await sniffImage(file);
+    if (!magicOk) {
+      this.imageError.set('This file is not a valid PNG, JPEG or WebP image.');
+      return;
+    }
+    this.revokePreview();
+    this.objectUrl = URL.createObjectURL(file);
+    this.previewObjectUrl.set(this.objectUrl);
+    this.selectedFile.set(file);
+  }
+
+  protected clearFile(): void {
+    this.revokePreview();
+    this.previewObjectUrl.set(null);
+    this.selectedFile.set(null);
+    this.imageError.set('');
+  }
+
+  private revokePreview(): void {
+    if (this.objectUrl) {
+      URL.revokeObjectURL(this.objectUrl);
+      this.objectUrl = null;
+    }
   }
 
   /** Stable pseudo-id so the preview artwork doesn't reshuffle while typing. */
@@ -245,13 +361,51 @@ export class AdminEventNewPage implements OnInit, OnDestroy {
     this.saveError.set('');
     this.eventsApi.create(this.body()).subscribe({
       next: (ev) => {
-        this.saving.set(false);
         this.result.set(ev);
-        if (ev.status === 'DRAFT') this.publish();
+        this.saving.set(false);
+        if (this.selectedFile()) {
+          // Artwork first, then publish — the cover belongs to the created event.
+          this.uploadArtworkFor(ev.id);
+        } else if (ev.status === 'DRAFT') {
+          this.publish();
+        }
       },
       error: (err) => {
         this.saving.set(false);
         this.saveError.set(this.errMsg(err, 'The event could not be created.'));
+      },
+    });
+  }
+
+  /**
+   * Upload the selected cover for an already-created event. Called from the
+   * submit chain and from the retry button — it never creates a new event.
+   */
+  protected retryArtwork(): void {
+    const r = this.result();
+    if (!r) return;
+    this.artworkError.set('');
+    this.uploadArtworkFor(r.id);
+  }
+
+  private uploadArtworkFor(id: string): void {
+    const file = this.selectedFile();
+    if (!file) return;
+    this.uploadingArtwork.set(true);
+    this.eventsApi.uploadArtwork(id, file).subscribe({
+      next: (e) => {
+        if (e.type === HttpEventType.Response) {
+          this.uploadingArtwork.set(false);
+          this.clearFile();
+          const r = this.result();
+          if (r && r.status === 'DRAFT') this.publish();
+        }
+      },
+      error: () => {
+        this.uploadingArtwork.set(false);
+        this.artworkError.set(
+          'The event was created, but the artwork upload failed. You can retry — the event will not be duplicated.',
+        );
       },
     });
   }
