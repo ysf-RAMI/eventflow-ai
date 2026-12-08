@@ -27,6 +27,7 @@ services:
       - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
     volumes:
       - ./keycloak/realm-eventflow.json:/opt/keycloak/data/import/realm-eventflow.json:ro
+      - ./keycloak/themes:/opt/keycloak/themes:ro
       - keycloak-data:/opt/keycloak/data
 
   catalog-db:
@@ -168,6 +169,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://catalog-db:5432/catalog_db
       SPRING_DATASOURCE_USERNAME: ${EVENTFLOW_DB_USER:-eventflow}
       SPRING_DATASOURCE_PASSWORD: ${EVENTFLOW_DB_PASSWORD:-eventflow_dev}
+      EVENTFLOW_ARTWORK_DIR: /app/media
+    volumes:
+      - ${EVENTFLOW_MEDIA_HOST_DIR:-./data/eventflow-media}:/app/media
     depends_on:
       catalog-db:
         condition: service_healthy
@@ -283,6 +287,8 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
       CATALOG_MCP_URL: http://catalog-service:8081
+      INVENTORY_MCP_URL: http://inventory-service:8082
+      BOOKING_MCP_URL: http://booking-service:8083
       TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
     ports:
