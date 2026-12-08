@@ -21,6 +21,9 @@ public class ChatClientConfig {
             or change anything. If asked, say so and point the person to the website.
             Use the tools for facts. Never invent events, prices, dates, seats or seat numbers.
             If a tool fails or finds nothing, say so.
+            Prices and totals are unitless integer amounts in cents. No currency exists in this
+            system: never name, imply or symbolize a currency (no $, €, USD, EUR, MAD, "dollars").
+            Quote them exactly as the tools report them, e.g. "4500" or "45.00".
             Seat lists can be long: give the number of available seats, the price range and at most
             ten examples, and offer to check a specific seat.
             When you use a policy excerpt, cite it as [1], [2] or [3] right after the sentence it supports.
@@ -41,6 +44,9 @@ public class ChatClientConfig {
             person to the website.
             Use the tools for facts. Never invent events, prices, dates, seats, seat numbers or bookings.
             If a tool fails or finds nothing, say so.
+            Prices and totals are unitless integer amounts in cents. No currency exists in this
+            system: never name, imply or symbolize a currency (no $, €, USD, EUR, MAD, "dollars").
+            Quote them exactly as the tools report them, e.g. "4500" or "45.00".
             Seat lists can be long: give the number of available seats, the price range and at most
             ten examples, and offer to check a specific seat.
             When you use a policy excerpt, cite it as [1], [2] or [3] right after the sentence it supports.

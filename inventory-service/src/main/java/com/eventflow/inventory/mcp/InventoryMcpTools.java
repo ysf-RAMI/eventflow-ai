@@ -26,7 +26,7 @@ public class InventoryMcpTools {
 
     @McpTool(
             name = "getAvailableSeats",
-            description = "Get all currently available seats for an event, including seat ID, label, section, and price in cents.",
+            description = "Get all currently available seats for an event, including seat ID, label, section, and a unitless price in cents (no currency exists in this system; do not name one).",
             annotations = @McpTool.McpAnnotations(
                     readOnlyHint = true,
                     destructiveHint = false,
