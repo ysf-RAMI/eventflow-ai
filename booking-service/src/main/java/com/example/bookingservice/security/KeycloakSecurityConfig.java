@@ -28,6 +28,10 @@ public class KeycloakSecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health/**", "/actuator/info",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        // The MCP server is reachable only on the internal service network
+                        // (no published ports); the agent identifies the customer through
+                        // tool context, mirroring the inventory/catalog MCP endpoints.
+                        .requestMatchers("/mcp/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer ->
                         resourceServer.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
