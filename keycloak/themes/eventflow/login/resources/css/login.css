@@ -232,6 +232,8 @@ a, .ef-link {
 }
 a:hover, .ef-link:hover { text-decoration-color: var(--ef-ink); }
 #kc-registration, .ef-signup, .ef-settings { margin-top: 20px; font-size: 14px; color: var(--ef-ink-dim); text-align: center; }
+/* back-to-login and other form-option links need an adequate touch target */
+.ef-options a, #kc-form-options a { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 4px; }
 
 /* ---------- feedback alerts ---------- */
 
