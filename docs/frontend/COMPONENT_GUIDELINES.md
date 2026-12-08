@@ -95,8 +95,8 @@ Error text is `--danger`; error blocks are `role="alert"`, loading is
 
 Native `<dialog>`: platform focus trap, Escape cancels, `aria-labelledby`/
 `aria-describedby`. Confirm button is `.btn-primary`, or `.btn-danger` when
-`danger()` is set. The dark `::backdrop` scrim is deliberate (see
-`DESIGN_DECISIONS.md` V3-06).
+`danger()` is set. The dark `::backdrop` scrim is deliberate (V3-06 in the V3
+design-decision log, kept in the external QA evidence archive).
 
 ## status-badge
 

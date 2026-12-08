@@ -33,11 +33,11 @@ npm start                     # ng serve on http://localhost:4200
 The default stack builds and starts PostgreSQL, Keycloak, Eureka, Config Server, the four business services, and the API Gateway. The AI Agent requires a Groq API key, so it is behind the `ai` profile:
 
 ```bash
-cp .env.example .env          # add your Groq key
+cp .env.example .env          # add your Groq key (or provision via Infisical)
 docker compose --profile ai up -d ai-agent-service
 ```
 
-Keycloak imports the `eventflow` realm from `keycloak/realm-eventflow.json`, with the `eventflow-web` public client (PKCE S256, redirect `http://localhost:4200/*`) and a themed login page. Self-registration assigns `CUSTOMER`; promote a trusted account to `ADMIN` in the Keycloak Admin Console using the `KEYCLOAK_ADMIN` credentials from `.env` — the repository contains no password material. Public event and seat reads need no token; booking requires `CUSTOMER`; event create/update/publish/delete and artwork upload require `ADMIN`.
+Keycloak imports the `eventflow` realm from `keycloak/realm-eventflow.json`, with the `eventflow-web` public client (PKCE S256, redirect `http://localhost:4200/*`) and a themed login page. Self-registration assigns `CUSTOMER`; promote a trusted account to `ADMIN` in the Keycloak Admin Console using the `KEYCLOAK_ADMIN` credentials from `.env` — the repository contains no password material. Secrets are managed in Infisical (`.infisical.yaml`, dev environment); `.env` and `infisical-dev-import.env` are git-ignored. Public event and seat reads need no token; booking requires `CUSTOMER`; event create/update/publish/delete and artwork upload require `ADMIN`.
 
 Rebuild a changed service with `docker compose up -d --build <service>`. `docker compose down` preserves named volumes; `down -v` deletes them.
 
@@ -55,16 +55,23 @@ The UI uses Design System V3 ("Pure Light / Editorial White") — a light theme 
 ## Testing
 
 - Frontend unit tests: `npm test` (`ng test` with vitest) in `frontend/angular-app`.
-- Backend: `mvn test` per service (the Catalog artwork suite covers storage, validation, and access rules).
-- Browser checks: Playwright-based scripts in `scripts/` — `capture-v3.js` (visual captures), `responsive-check.js` (overflow scan), `axe-scan.js` (accessibility), `dark-residue-audit.js` (legacy theme residue).
+- Backend: `mvn test` per service. All eight services pass; the ai-agent-service run excludes six live-integration classes that call the real Groq API and running services (see the QA evidence package for the verification matrix).
 
 ## Documentation
 
-- [Frontend execution state](docs/frontend/EXECUTION_STATE.md) — authoritative milestone status
-- [Design System V3](docs/frontend/DESIGN_SYSTEM_V3.md) and [tokens](docs/frontend/tokens.json)
-- [API matrix](docs/frontend/API_MATRIX.md) — endpoints the frontend uses
-- [Architecture](docs/architecture/README.md), [REST baseline](docs/api-contracts/REST.md), [MCP baseline](docs/api-contracts/MCP.md), [database model](docs/database/README.md)
-- [Security review](docs/frontend/SECURITY_REVIEW.md), [known gaps](docs/frontend/GAPS.md), [bug tracker](docs/frontend/BUG_TRACKER.md)
+- [Design System V3](docs/frontend/DESIGN_SYSTEM_V3.md), [component guidelines](docs/frontend/COMPONENT_GUIDELINES.md) and [tokens](docs/frontend/tokens.json)
+- [Architecture](docs/architecture/README.md), [REST baseline](docs/api-contracts/REST.md), [MCP baseline](docs/api-contracts/MCP.md), [database model](docs/database/README.md), [decision log](docs/frontend/DECISIONS.md)
+- [Security review](docs/frontend/SECURITY_REVIEW.md)
+- QA evidence (test matrices, accessibility/responsive/dark-residue reports, screenshots, historical design docs) is maintained outside the repository in the delivery QA workspace.
+
+## Known limitations
+
+- Payments are a deterministic simulation; no real payment provider is integrated.
+- Published events are immutable by design; only drafts can be edited.
+- The domain model has no currency field: amounts are unitless integer cents.
+- The AI assistant is stateless: no conversation persistence, streaming, or memory; the agent degrades gracefully when the optional `ai` profile is off.
+- Single-node development setup: no clustering, scaling, or object storage.
+- Keycloak reset-password emails require SMTP configuration (not wired in the dev realm).
 
 ## Git workflow
 

@@ -83,7 +83,7 @@ charcoal button; lime is reserved for selection and brand moments.
 | `--danger` | `#BB3A3A` | `#FBEAEA` | 4.78:1 |
 | `--info` | `#1F5FBF` | `#E8F0FC` | 5.31:1 |
 
-Full pair table: `COLOR_CONTRAST_REPORT.md`.
+Full pair table: the Color Contrast Report in the external QA evidence archive.
 
 ### Seat states
 
@@ -170,11 +170,11 @@ Two intentional deviations from the app tokens, kept within AA for their use:
 
 1. One light theme; `color-scheme: light`; no dark mode.
 2. Token names stable from V2; values all light. No dark hex literals outside
-   artwork/scrim allowances (see `DARK_RESIDUE_AUDIT.md`).
+   artwork/scrim allowances (see the Dark-Residue Audit in the external QA evidence archive).
 3. Lime = selection/highlight with dark ink on it; olive `--signal-text` for
    lime-family text; charcoal for primary actions.
 4. Contrast is checked, not assumed — WCAG 2.2 AA thresholds; axe-core 0
-   violations (see `COLOR_CONTRAST_REPORT.md`).
+   violations (see the Color Contrast Report in the external QA evidence archive).
 5. State is never colour alone (seat states, badges carry text/glyphs).
 6. Dark text-over-artwork chips/scrims are intentionally kept — they are
    theme-independent, sitting over artwork, never over the page canvas.
