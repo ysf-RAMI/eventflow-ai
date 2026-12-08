@@ -1,0 +1,77 @@
+# Production/deployment overrides for the EventFlow compose stack.
+#
+# Usage (from the deployment directory, alongside docker-compose.yml + .env):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile ai up -d
+#
+# Design:
+# - Only loopback ports are published; public HTTPS is provided by cloudflared
+#   tunnels (gateway 8080 + Keycloak 8180) running on the host.
+# - JWT issuer validation points at the PUBLIC Keycloak URL (what the tokens
+#   actually contain), while JWKS stays on the internal network.
+# - Every JVM gets a heap ceiling so the whole stack fits a small VPS.
+#
+# Required in .env:
+#   KEYCLOAK_PUBLIC_URL   e.g. https://<keycloak-tunnel-host>
+#   FRONTEND_URL          e.g. https://<vercel-app>.vercel.app (CORS origin)
+#   GROQ_API_KEY          for the AI agent profile
+services:
+  keycloak:
+    environment:
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL}
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+    mem_limit: 900m
+
+  discovery-service:
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+    mem_limit: 384m
+
+  config-server:
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+    mem_limit: 384m
+
+  api-gateway:
+    environment:
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4200}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+    mem_limit: 512m
+
+  catalog-service:
+    environment:
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+    mem_limit: 640m
+
+  inventory-service:
+    environment:
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+    mem_limit: 640m
+
+  booking-service:
+    environment:
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+    mem_limit: 640m
+
+  payment-service:
+    environment:
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+    mem_limit: 512m
+
+  ai-agent-service:
+    environment:
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/eventflow
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+    mem_limit: 1280m
