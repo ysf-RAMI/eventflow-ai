@@ -30,10 +30,15 @@ class BookingCancellationTest {
     void rejectsUnavailableSeatsAsAConflictBeforeCreatingBooking() {
         BookingRepository bookingRepository = mock(BookingRepository.class);
         InventoryServiceRestClient inventoryClient = mock(InventoryServiceRestClient.class);
+        com.example.bookingservice.feign.CatalogServiceRestClient catalogClient =
+                mock(com.example.bookingservice.feign.CatalogServiceRestClient.class);
         BookingService service = new BookingService(
-                bookingRepository, inventoryClient, mock(PaymentServiceRestClient.class), mock(BookingItemRepository.class));
+                bookingRepository, inventoryClient, mock(PaymentServiceRestClient.class), mock(BookingItemRepository.class),
+                catalogClient);
         UUID eventId = UUID.randomUUID();
         UUID seatId = UUID.randomUUID();
+        when(catalogClient.getEvent(eventId)).thenReturn(new com.example.bookingservice.feign.CatalogServiceRestClient.CatalogEvent(
+                eventId, "Show", java.time.LocalDateTime.now().plusDays(1), "PUBLISHED"));
         when(inventoryClient.getSeatStatuses(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(List.of(InventoryServiceRestClient.SeatStatus.SOLD));
 
@@ -49,7 +54,8 @@ class BookingCancellationTest {
         InventoryServiceRestClient inventoryClient = mock(InventoryServiceRestClient.class);
         PaymentServiceRestClient paymentClient = mock(PaymentServiceRestClient.class);
         BookingService service = new BookingService(
-                bookingRepository, inventoryClient, paymentClient, mock(BookingItemRepository.class));
+                bookingRepository, inventoryClient, paymentClient, mock(BookingItemRepository.class),
+                mock(com.example.bookingservice.feign.CatalogServiceRestClient.class));
         UUID bookingId = UUID.randomUUID();
         Booking booking = new Booking();
         booking.setId(bookingId);
@@ -73,7 +79,8 @@ class BookingCancellationTest {
         InventoryServiceRestClient inventoryClient = mock(InventoryServiceRestClient.class);
         PaymentServiceRestClient paymentClient = mock(PaymentServiceRestClient.class);
         BookingService service = new BookingService(
-                bookingRepository, inventoryClient, paymentClient, mock(BookingItemRepository.class));
+                bookingRepository, inventoryClient, paymentClient, mock(BookingItemRepository.class),
+                mock(com.example.bookingservice.feign.CatalogServiceRestClient.class));
         UUID bookingId = UUID.randomUUID();
         Booking booking = new Booking();
         booking.setId(bookingId);
@@ -103,7 +110,8 @@ class BookingCancellationTest {
                 bookingRepository,
                 mock(InventoryServiceRestClient.class),
                 mock(PaymentServiceRestClient.class),
-                mock(BookingItemRepository.class));
+                mock(BookingItemRepository.class),
+                mock(com.example.bookingservice.feign.CatalogServiceRestClient.class));
         UUID bookingId = UUID.randomUUID();
         Booking booking = new Booking();
         booking.setId(bookingId);
@@ -125,7 +133,8 @@ class BookingCancellationTest {
                 bookingRepository,
                 mock(InventoryServiceRestClient.class),
                 mock(PaymentServiceRestClient.class),
-                mock(BookingItemRepository.class));
+                mock(BookingItemRepository.class),
+                mock(com.example.bookingservice.feign.CatalogServiceRestClient.class));
         UUID bookingId = UUID.randomUUID();
         Booking booking = new Booking();
         booking.setId(bookingId);

@@ -33,4 +33,8 @@ public class BookingItem {
 
     @Column(name = "price_cents", nullable = false)
     private Long priceCents;
+
+    /** Inventory's seat label (e.g. "B1") captured at hold time for display. */
+    @Column(name = "seat_label", length = 20)
+    private String seatLabel;
 }

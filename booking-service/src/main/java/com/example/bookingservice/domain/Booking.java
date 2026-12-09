@@ -8,12 +8,15 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -49,4 +52,14 @@ public class Booking {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /**
+     * Seats of this booking for the API response only — never persisted here
+     * (the authoritative rows live in booking_item). Populated by the service.
+     */
+    @Transient
+    private List<SeatView> seats = new ArrayList<>();
+
+    public record SeatView(UUID seatId, String label, long priceCents) {
+    }
 }

@@ -9,6 +9,7 @@ import com.example.bookingservice.domain.BookingItem;
 import com.example.bookingservice.domain.BookingStatus;
 import com.example.bookingservice.dto.BookingItemRequest;
 import com.example.bookingservice.dto.CreateBookingRequest;
+import com.example.bookingservice.feign.CatalogServiceRestClient;
 import com.example.bookingservice.feign.InventoryServiceRestClient;
 import com.example.bookingservice.feign.PaymentServiceRestClient;
 import com.example.bookingservice.repository.BookingItemRepository;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,17 +34,20 @@ public class BookingService {
     private final InventoryServiceRestClient inventoryServiceRestClient;
     private final PaymentServiceRestClient paymentServiceRestClient;
     private final BookingItemRepository bookingItemRepository;
+    private final CatalogServiceRestClient catalogServiceRestClient;
 
     public BookingService(
             BookingRepository bookingRepository,
             InventoryServiceRestClient inventoryServiceRestClient,
             PaymentServiceRestClient paymentServiceRestClient,
-            BookingItemRepository bookingItemRepository
+            BookingItemRepository bookingItemRepository,
+            CatalogServiceRestClient catalogServiceRestClient
     ) {
         this.bookingRepository = bookingRepository;
         this.paymentServiceRestClient = paymentServiceRestClient;
         this.bookingItemRepository = bookingItemRepository;
         this.inventoryServiceRestClient = inventoryServiceRestClient;
+        this.catalogServiceRestClient = catalogServiceRestClient;
     }
     
 
@@ -56,6 +61,18 @@ public class BookingService {
         }
         if (request.items() == null || request.items().isEmpty()) {
             throw new IllegalArgumentException("At least one seat is required");
+        }
+
+        // Booking rules need the event itself: an event that has already taken
+        // place must never be bookable, whatever the seat inventory says.
+        CatalogServiceRestClient.CatalogEvent event;
+        try {
+            event = catalogServiceRestClient.getEvent(request.eventId());
+        } catch (FeignException.NotFound exception) {
+            throw new IllegalArgumentException("Event not found: " + request.eventId());
+        }
+        if (event.date() == null || event.date().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("This event has already taken place");
         }
 
         Booking booking = new Booking();
@@ -117,12 +134,14 @@ public class BookingService {
         // Authoritative pricing: the total and every item price come from Inventory's hold
         // response, never from the client request body. A tampered priceCents is ignored.
         Map<UUID, Long> authoritativePriceBySeat = new HashMap<>();
+        Map<UUID, String> seatLabelBySeat = new HashMap<>();
         if (hold.seats() == null || hold.seats().size() != seatIds.size()) {
             inventoryServiceRestClient.releaseHold(pendingBooking.getId());
             throw new IllegalStateException("Inventory returned an invalid hold response");
         }
         for (InventoryServiceRestClient.HeldSeat heldSeat : hold.seats()) {
             authoritativePriceBySeat.put(heldSeat.seatId(), heldSeat.priceCents());
+            seatLabelBySeat.put(heldSeat.seatId(), heldSeat.label());
         }
         long totalCents = 0;
         for (BookingItem item : bookingItems) {
@@ -132,6 +151,7 @@ public class BookingService {
                 throw new IllegalStateException("Inventory did not price seat " + item.getSeatId());
             }
             item.setPriceCents(priceCents);
+            item.setSeatLabel(seatLabelBySeat.get(item.getSeatId()));
             totalCents += priceCents;
         }
         pendingBooking.setTotalCents(totalCents);
@@ -155,13 +175,13 @@ public class BookingService {
                 inventoryServiceRestClient.releaseHold(heldBooking.getId());
                 holdActive = false;
                 heldBooking.setStatus(BookingStatus.FAILED);
-                return bookingRepository.save(heldBooking);
+                return withSeats(bookingRepository.save(heldBooking));
             }
 
             inventoryServiceRestClient.confirmHold(heldBooking.getId());
             holdActive = false;
             heldBooking.setStatus(BookingStatus.CONFIRMED);
-            return bookingRepository.save(heldBooking);
+            return withSeats(bookingRepository.save(heldBooking));
         } catch (RuntimeException exception) {
             if (holdActive) {
                 inventoryServiceRestClient.releaseHold(pendingBooking.getId());
@@ -181,7 +201,7 @@ public class BookingService {
         if (result.isEmpty()) {
             throw new BookingNotFoundException("Booking not found: " + bookingId);
         }
-        return result.get();
+        return withSeats(result.get());
     }
 
     public Booking getBookingById(UUID bookingId, UUID customerId) {
@@ -196,14 +216,18 @@ public class BookingService {
         if (customerId == null) {
             throw new IllegalArgumentException("customer ID is required");
         }
-        return bookingRepository.findByCustomerId(customerId);
+        List<Booking> bookings = bookingRepository.findByCustomerId(customerId);
+        bookings.forEach(this::withSeats);
+        return bookings;
     }
 
     public List<Booking> getBookingsByEventId(UUID eventId) {
         if (eventId == null) {
             throw new IllegalArgumentException("event ID is required");
         }
-        return bookingRepository.findByEventId(eventId);
+        List<Booking> bookings = bookingRepository.findByEventId(eventId);
+        bookings.forEach(this::withSeats);
+        return bookings;
     }
 
     public Booking updateBooking(Booking booking) {
@@ -255,6 +279,19 @@ public class BookingService {
     }
 
     public List<Booking> getBookings() {
-        return bookingRepository.findAll();
+        List<Booking> bookings = bookingRepository.findAll();
+        bookings.forEach(this::withSeats);
+        return bookings;
+    }
+
+    /** Fill the API-visible seat views from booking_item (labels captured at hold time). */
+    private Booking withSeats(Booking booking) {
+        if (booking.getId() == null) {
+            return booking;
+        }
+        booking.setSeats(bookingItemRepository.findByBookingId(booking.getId()).stream()
+                .map(item -> new Booking.SeatView(item.getSeatId(), item.getSeatLabel(), item.getPriceCents()))
+                .toList());
+        return booking;
     }
 }

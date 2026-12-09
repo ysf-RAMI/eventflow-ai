@@ -67,6 +67,13 @@ public class BookingController {
         return exception.getMessage();
     }
 
+    /** Bad requests: unknown events, past events, missing seats, duplicate seats. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public String badRequest(IllegalArgumentException exception) {
+        return exception.getMessage();
+    }
+
     @GetMapping("/{bookingId}")
     @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
     public Booking getBookingById(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID bookingId) {
