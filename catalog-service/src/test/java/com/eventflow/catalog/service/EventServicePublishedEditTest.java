@@ -46,7 +46,7 @@ class EventServicePublishedEditTest {
 
     @BeforeEach
     void setUp() {
-        service = new EventService(eventRepository, seatGenerator, inventoryClient, artworkStorage);
+        service = new EventService(eventRepository, seatGenerator, inventoryClient, org.mockito.Mockito.mock(com.eventflow.catalog.client.BookingClient.class), artworkStorage);
         eventId = UUID.randomUUID();
         Event event = Event.create(UUID.randomUUID(), "Show", "desc", LocalDateTime.of(2027, 5, 20, 19, 30));
         event.publish();

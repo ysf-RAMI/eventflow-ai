@@ -52,7 +52,7 @@ class EventServiceArtworkTest {
 
     @BeforeEach
     void setUp() {
-        service = new EventService(eventRepository, seatGenerator, inventoryClient, artworkStorage);
+        service = new EventService(eventRepository, seatGenerator, inventoryClient, org.mockito.Mockito.mock(com.eventflow.catalog.client.BookingClient.class), artworkStorage);
         eventId = UUID.randomUUID();
         event = Event.create(UUID.randomUUID(), "Show", "desc", LocalDateTime.now().plusDays(1));
     }

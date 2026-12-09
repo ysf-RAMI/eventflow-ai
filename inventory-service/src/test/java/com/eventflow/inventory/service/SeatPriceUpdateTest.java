@@ -3,6 +3,7 @@ package com.eventflow.inventory.service;
 import com.eventflow.inventory.domain.Seat;
 import com.eventflow.inventory.dto.UpdateSeatPricesRequest;
 import com.eventflow.inventory.dto.UpdateSeatPricesResponse;
+import com.eventflow.inventory.repository.SeatHoldRepository;
 import com.eventflow.inventory.repository.SeatRepository;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +32,7 @@ class SeatPriceUpdateTest {
 
         SeatRepository seatRepository = mock(SeatRepository.class);
         when(seatRepository.findByEventId(eventId)).thenReturn(List.of(available, held, sold));
-        SeatService service = new SeatService(seatRepository, mock(org.springframework.transaction.support.TransactionTemplate.class));
+        SeatService service = new SeatService(seatRepository, mock(SeatHoldRepository.class), mock(org.springframework.transaction.support.TransactionTemplate.class));
 
         UpdateSeatPricesResponse response = service.updatePrices(eventId, new UpdateSeatPricesRequest(List.of(
                 new UpdateSeatPricesRequest.SeatPriceUpdate("A1", 15000L),
@@ -57,7 +58,7 @@ class SeatPriceUpdateTest {
         Seat seat = Seat.create(eventId, "A1", "GENERAL", 10000);
         SeatRepository seatRepository = mock(SeatRepository.class);
         when(seatRepository.findByEventId(eventId)).thenReturn(List.of(seat));
-        SeatService service = new SeatService(seatRepository, mock(org.springframework.transaction.support.TransactionTemplate.class));
+        SeatService service = new SeatService(seatRepository, mock(SeatHoldRepository.class), mock(org.springframework.transaction.support.TransactionTemplate.class));
 
         assertThrows(IllegalArgumentException.class, () -> seat.reprice(-1L));
 

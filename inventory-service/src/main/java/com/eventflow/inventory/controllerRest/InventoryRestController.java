@@ -44,6 +44,18 @@ public class InventoryRestController {
         return ResponseEntity.ok(seatService.updatePrices(eventId, request));
     }
 
+    /**
+     * Admin removal of the event's seat map, part of published-event deletion.
+     * Called by catalog-service with the forwarded admin JWT after it has verified
+     * the event has no bookings that still claim seats.
+     */
+    @DeleteMapping("/internal/events/{eventId}/seats")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteEventSeats(@PathVariable UUID eventId) {
+        seatService.deleteForEvent(eventId);
+    }
+
 
     @GetMapping("/api/events/{eventId}/seats")
     public List<SeatResponse> listSeats(@PathVariable UUID eventId) {

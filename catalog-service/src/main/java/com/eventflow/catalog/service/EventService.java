@@ -1,5 +1,6 @@
 package com.eventflow.catalog.service;
 
+import com.eventflow.catalog.client.BookingClient;
 import com.eventflow.catalog.client.InventoryClient;
 import com.eventflow.catalog.domain.Event;
 import com.eventflow.catalog.domain.EventStatus;
@@ -36,15 +37,18 @@ public class EventService {
     private final EventRepository eventRepository;
     private final SeatGenerator seatGenerator;
     private final InventoryClient inventoryClient;
+    private final BookingClient bookingClient;
     private final ArtworkStorageService artworkStorage;
 
     public EventService(EventRepository eventRepository,
                         SeatGenerator seatGenerator,
                         InventoryClient inventoryClient,
+                        BookingClient bookingClient,
                         ArtworkStorageService artworkStorage) {
         this.eventRepository = eventRepository;
         this.seatGenerator = seatGenerator;
         this.inventoryClient = inventoryClient;
+        this.bookingClient = bookingClient;
         this.artworkStorage = artworkStorage;
     }
 
@@ -121,15 +125,49 @@ public class EventService {
         return inventoryClient.updateSeatPrices(id, request);
     }
 
+    /**
+     * Admin deletion. Drafts are always deletable. A published event may only be
+     * removed while no booking still claims its seats (only CANCELLED, FAILED or
+     * EXPIRED bookings are acceptable — those released their seats already); the
+     * seat map is then removed from inventory as part of the same operation.
+     */
     @Transactional
     public void delete(UUID id) {
         Event event = findOrThrow(id);
-        event.requireDeletable();
+        if (event.getStatus() == EventStatus.PUBLISHED) {
+            requireNoActiveBookings(id);
+            try {
+                inventoryClient.deleteEventSeats(id);
+            } catch (FeignException ex) {
+                log.warn("Seat-map deletion failed for event {}: {}", id, ex.getMessage());
+                throw new IllegalStateException("Inventory refused or could not remove the seat map — event not deleted");
+            }
+        } else {
+            event.requireDeletable();
+        }
         String artworkKey = event.getArtworkKey();
         eventRepository.delete(event);
         // Filesystem cleanup only after the delete commits.
         if (artworkKey != null) {
             afterCommit(() -> deleteQuietly(artworkKey));
+        }
+    }
+
+    /** Deletion of a published event requires booking-service to confirm every booking has ended. */
+    private void requireNoActiveBookings(UUID eventId) {
+        List<BookingClient.BookingStatusView> bookings;
+        try {
+            bookings = bookingClient.listByEvent(eventId);
+        } catch (FeignException ex) {
+            log.warn("Booking lookup failed for event {}: {}", eventId, ex.getMessage());
+            throw new IllegalStateException("Cannot verify the event's bookings right now — event not deleted");
+        }
+        boolean anyActive = bookings.stream().anyMatch(booking ->
+                !"CANCELLED".equals(booking.status())
+                        && !"FAILED".equals(booking.status())
+                        && !"EXPIRED".equals(booking.status()));
+        if (anyActive) {
+            throw new IllegalStateException("Event has bookings that still claim seats — event not deleted");
         }
     }
 

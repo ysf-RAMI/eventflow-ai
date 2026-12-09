@@ -9,7 +9,9 @@ import com.eventflow.inventory.dto.SeatResponse;
 import com.eventflow.inventory.dto.SeatSpec;
 import com.eventflow.inventory.dto.UpdateSeatPricesRequest;
 import com.eventflow.inventory.dto.UpdateSeatPricesResponse;
+import com.eventflow.inventory.exception.SeatConflictException;
 import com.eventflow.inventory.exception.SeatNotFoundException;
+import com.eventflow.inventory.repository.SeatHoldRepository;
 import com.eventflow.inventory.repository.SeatRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -47,10 +49,12 @@ public class SeatService {
 
 
     private final SeatRepository seatRepository;
+    private final SeatHoldRepository seatHoldRepository;
     private final TransactionTemplate transactionTemplate;
 
-    public SeatService(SeatRepository seatRepository, TransactionTemplate transactionTemplate) {
+    public SeatService(SeatRepository seatRepository, SeatHoldRepository seatHoldRepository, TransactionTemplate transactionTemplate) {
         this.seatRepository = seatRepository;
+        this.seatHoldRepository = seatHoldRepository;
         this.transactionTemplate = transactionTemplate;
     }
 
@@ -122,6 +126,26 @@ public class SeatService {
                 .sorted(NATURAL_SEAT_ORDER)
                 .map(SeatResponse::from)
                 .toList();
+    }
+
+    /**
+     * Admin removal of an event's whole seat map (published-event deletion).
+     * Refused while any seat is SOLD — that means a confirmed booking exists and
+     * the event must not be removed. Hold rows for the seats go with them.
+     */
+    @Transactional
+    public int deleteForEvent(UUID eventId) {
+        List<Seat> seats = seatRepository.findByEventId(eventId);
+        if (seats.isEmpty()) {
+            return 0;
+        }
+        if (seats.stream().anyMatch(seat -> seat.getStatus() == SeatStatus.SOLD)) {
+            throw new SeatConflictException("Event has sold seats — deletion refused");
+        }
+        List<UUID> seatIds = seats.stream().map(Seat::getId).toList();
+        seatHoldRepository.deleteBySeatIdIn(seatIds);
+        seatRepository.deleteAll(seats);
+        return seats.size();
     }
 
     @Transactional(readOnly = true)
