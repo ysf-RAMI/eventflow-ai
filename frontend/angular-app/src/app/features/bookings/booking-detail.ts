@@ -15,7 +15,8 @@ interface NavState {
 
 /**
  * Booking result/detail — a ticket, not a table. Always re-fetches; seat labels
- * come only from navigation state passed at creation time (the API has none).
+ * come from the booking API (persisted at hold time), with the creation-time
+ * navigation state as an immediate first paint.
  */
 @Component({
   selector: 'app-booking-detail',
@@ -78,11 +79,6 @@ interface NavState {
                 <div><dt>Hold expires</dt><dd class="num">{{ formatTs(b.holdExpiresAt) }}</dd></div>
               }
             </dl>
-
-            <p class="demo">
-              <span class="demo-dot" aria-hidden="true"></span>
-              Simulated payment — no real money was charged.
-            </p>
           </article>
 
           <aside class="side">
@@ -194,13 +190,6 @@ interface NavState {
     }
     .copied { font-size: 11px; color: var(--success); margin-left: var(--space-2); }
 
-    .demo {
-      display: flex; align-items: center; gap: var(--space-2);
-      margin: 0; padding: var(--space-4) var(--space-6) var(--space-6);
-      font-size: var(--fs-small); color: var(--ink-faint);
-    }
-    .demo-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); }
-
     .side { position: sticky; top: 88px; display: flex; flex-direction: column; gap: var(--space-4); }
     .side h2 { font-size: 18px; margin: 0; }
     .next { margin: 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
@@ -216,7 +205,7 @@ interface NavState {
       .side { position: static; }
     }
     @media (max-width: 640px) {
-      .ticket-head, .facts, .demo { padding-inline: var(--space-4); }
+      .ticket-head, .facts { padding-inline: var(--space-4); }
       .ev { margin-inline: var(--space-4); grid-template-columns: 56px minmax(0, 1fr) auto; }
       .ev-art { width: 56px; }
     }
@@ -256,10 +245,10 @@ export class BookingDetailPage implements OnInit {
     const b = this.booking();
     if (!b) return '';
     switch (b.status) {
-      case 'CONFIRMED': return 'Your seats are reserved and the payment was simulated. Keep this reference — it is how the booking is identified.';
-      case 'HELD': return 'The seats are held for you while the booking completes. Refresh to see the latest status.';
+      case 'CONFIRMED': return 'Your seats are reserved. Keep this reference — it is how the booking is identified.';
+      case 'HELD': return 'The seats are held for you while the payment is processed. Refresh to see the latest status.';
       case 'PENDING': return 'The reservation is still being processed. Refresh to see the latest status.';
-      case 'FAILED': return 'The payment simulation did not succeed, so the seats were released. Nothing was charged.';
+      case 'FAILED': return 'The payment did not succeed, so the seats were released. Nothing was charged.';
       case 'CANCELLED': return 'This booking was cancelled and its seats were released.';
       case 'EXPIRED': return 'The hold expired before the booking was confirmed, so the seats were released.';
       default: return 'The current state of this booking.';
@@ -280,6 +269,9 @@ export class BookingDetailPage implements OnInit {
     this.bookingsApi.get(this.bookingId).subscribe({
       next: (b) => {
         this.booking.set(b);
+        if (b.seats?.length) {
+          this.seatLabels.set(b.seats.map((s) => s.label));
+        }
         this.loading.set(false);
         this.loadEvent(b.eventId);
       },
@@ -323,7 +315,7 @@ export class BookingDetailPage implements OnInit {
   protected cancelMessage(): string {
     const b = this.booking();
     if (b?.status === 'CONFIRMED') {
-      return 'This cancels the booking and reverses the simulated payment. No real money is involved.';
+      return 'This cancels the booking and releases the seats.';
     }
     return 'This releases the held seats. The reservation will not complete.';
   }

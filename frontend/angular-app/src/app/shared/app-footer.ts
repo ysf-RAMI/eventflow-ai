@@ -9,7 +9,7 @@ import { RouterLink } from '@angular/router';
       <div class="container grid">
         <div class="brand-col">
           <span class="brand">EventFlow<span class="dot">.</span></span>
-          <p class="meta">Discover live events and reserve seats. Payments are simulated — no real money is charged.</p>
+          <p class="meta">Discover live events and reserve seats.</p>
         </div>
         <nav class="col" aria-label="Footer">
           <span class="col-title">Discover</span>

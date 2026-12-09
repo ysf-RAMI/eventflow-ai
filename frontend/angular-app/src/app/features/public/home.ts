@@ -36,7 +36,7 @@ const SUGGESTIONS = [
             </a>
             <a class="link-arrow" routerLink="/events">Browse all {{ countLabel() }} →</a>
           </div>
-          <p class="hero-note">Browsing needs no account. Payments are simulated — no money is ever charged.</p>
+          <p class="hero-note">Browsing needs no account — sign in only when you reserve.</p>
         </div>
 
         @if (featured(); as ev) {

@@ -41,6 +41,14 @@ export interface Booking {
   totalCents: number;
   holdExpiresAt: string | null;
   createdAt: string;
+  /** Seat labels captured by the backend at hold time — present on every read. */
+  seats?: BookingSeat[];
+}
+
+export interface BookingSeat {
+  seatId: string;
+  label: string;
+  priceCents: number;
 }
 
 export interface BookingItem {

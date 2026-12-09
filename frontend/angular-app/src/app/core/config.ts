@@ -8,7 +8,5 @@ export const APP_CONFIG = {
   },
   /** G-07: no currency exists in the model, so amounts render bare. */
   currencyLabel: '',
-  /** G-08: dates are LocalDateTime with no offset; render as-is with this qualifier. */
-  timezoneLabel: 'event local time',
   seatPollIntervalMs: 15000,
 } as const;

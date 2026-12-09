@@ -48,20 +48,20 @@ export function formatEventTime(value: string | null | undefined): string {
   return `${hh}:${mm}`;
 }
 
-/** Compact card line: "Fri 22 Jan · 21:00". Timezone qualifier is stated once per page. */
+/** Compact card line: "Fri 22 Jan 2027 · 21:00" — full date with year. */
 export function formatEventDayTime(value: string | null | undefined): string {
   const d = parseLocalDateTime(value);
   if (!d) return value ?? 'Date to be announced';
   const time = formatEventTime(value);
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${time ? ` · ${time}` : ''}`;
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}${time ? ` · ${time}` : ''}`;
 }
 
-/** Full qualifier per G-08: never silently assume a timezone. */
+/** Full date and time, no timezone qualifier — dates are stored exactly as entered. */
 export function formatEventDateTime(value: string | null | undefined): string {
   const date = formatEventDate(value);
   const time = formatEventTime(value);
-  if (!time) return `${date} (${APP_CONFIG.timezoneLabel})`;
-  return `${date}, ${time} (${APP_CONFIG.timezoneLabel})`;
+  if (!time) return date;
+  return `${date}, ${time}`;
 }
 
 export function formatTimestamp(value: string | null | undefined): string {

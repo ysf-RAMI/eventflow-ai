@@ -77,7 +77,7 @@ import { StateBlock } from '../../shared/state-block';
                   </div>
                   <div>
                     <dt>Payment</dt>
-                    <dd>Simulated checkout — no money is charged</dd>
+                    <dd>Checkout completes in one step from the seat map</dd>
                   </div>
                   <div>
                     <dt>Account</dt>

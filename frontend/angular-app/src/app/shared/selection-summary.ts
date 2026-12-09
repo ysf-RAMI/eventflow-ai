@@ -33,7 +33,7 @@ import { formatMoney } from '../core/format';
         <button type="button" class="btn btn-quiet btn-sm" (click)="clear.emit()">Clear selection</button>
       }
 
-      <p class="notice">Demo checkout — seats are held and confirmed by the system, not by this selection.</p>
+      <p class="notice">Seats are held for 15 minutes once you confirm — complete checkout before the hold expires.</p>
 
       <button
         type="button"
