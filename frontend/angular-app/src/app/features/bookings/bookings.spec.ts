@@ -56,7 +56,7 @@ function stubMatchMedia(): void {
 
 /**
  * Boots SeatSelectPage (the page that submits the booking) and pre-selects one seat,
- * so `reserve()` is the request handler under test.
+ * so `performBooking()` is the request handler under test.
  */
 function setupSeatSelect(
   eventsApi: { get: () => Observable<unknown> },
@@ -99,7 +99,7 @@ function setupSeatSelect(
   return { fixture, cmp, fakes };
 }
 
-describe('Booking request handling — SeatSelectPage.reserve()', () => {
+describe('Booking request handling — SeatSelectPage.performBooking()', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
   });
@@ -107,7 +107,7 @@ describe('Booking request handling — SeatSelectPage.reserve()', () => {
   it('submits the atomic create call once with the selected seats', async () => {
     const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
 
-    await cmp['reserve']();
+    await cmp['performBooking']();
 
     expect(fakes.bookingsApi.create).toHaveBeenCalledTimes(1);
     expect(fakes.bookingsApi.create).toHaveBeenCalledWith({
@@ -117,13 +117,13 @@ describe('Booking request handling — SeatSelectPage.reserve()', () => {
     expect(cmp['submitting']()).toBe(false);
   });
 
-  it('ignores further reserve clicks while a submission is pending', () => {
+  it('ignores further review confirmations while a submission is pending', () => {
     const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
     const pending = new Subject<Booking>();
     fakes.bookingsApi.create.mockReturnValue(pending);
 
-    cmp['reserve']();
-    cmp['reserve']();
+    cmp['performBooking']();
+    cmp['performBooking']();
 
     expect(fakes.bookingsApi.create).toHaveBeenCalledTimes(1);
     expect(cmp['submitting']()).toBe(true);
@@ -133,8 +133,42 @@ describe('Booking request handling — SeatSelectPage.reserve()', () => {
   it('does not submit at all when the visitor is not a booking customer', async () => {
     const { cmp, fakes } = setupSeatSelect({ get: () => of(event) }, { isCustomer: vi.fn(() => false) });
 
-    await cmp['reserve']();
+    await cmp['performBooking']();
 
+    expect(fakes.bookingsApi.create).not.toHaveBeenCalled();
+  });
+
+  it('opens the review step on openReview and books on confirmReview', async () => {
+    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
+
+    cmp['openReview']();
+    expect(cmp['reviewOpen']()).toBe(true);
+    expect(fakes.bookingsApi.create).not.toHaveBeenCalled();
+
+    cmp['confirmReview']();
+    expect(cmp['reviewOpen']()).toBe(false);
+    await Promise.resolve();
+    expect(fakes.bookingsApi.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not open the review step with no seats selected', () => {
+    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
+    cmp['clearSelection']();
+
+    cmp['openReview']();
+
+    expect(cmp['reviewOpen']()).toBe(false);
+    expect(fakes.bookingsApi.create).not.toHaveBeenCalled();
+  });
+
+  it('does not open the review step for a past event', () => {
+    const pastEvent: EventResponse = { ...event, date: '2020-01-22T21:00:00' };
+    const { cmp, fakes } = setupSeatSelect({ get: () => of(pastEvent) });
+
+    cmp['openReview']();
+
+    expect(cmp['isPastEvent']()).toBe(true);
+    expect(cmp['reviewOpen']()).toBe(false);
     expect(fakes.bookingsApi.create).not.toHaveBeenCalled();
   });
 
@@ -142,7 +176,7 @@ describe('Booking request handling — SeatSelectPage.reserve()', () => {
     const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
     fakes.bookingsApi.create.mockReturnValueOnce(throwError(() => ({ status: 409 })));
 
-    await cmp['reserve']();
+    await cmp['performBooking']();
 
     expect(cmp['submitting']()).toBe(false);
     expect(cmp['conflict']()).toContain('no longer available');
@@ -153,7 +187,7 @@ describe('Booking request handling — SeatSelectPage.reserve()', () => {
     const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
     fakes.bookingsApi.create.mockReturnValueOnce(throwError(() => ({ status: 500 })));
 
-    await cmp['reserve']();
+    await cmp['performBooking']();
 
     expect(cmp['submitting']()).toBe(false);
     expect(cmp['conflict']()).toContain('try again');
@@ -163,7 +197,7 @@ describe('Booking request handling — SeatSelectPage.reserve()', () => {
     const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
     fakes.bookingsApi.create.mockReturnValueOnce(throwError(() => ({ status: 401 })));
 
-    await cmp['reserve']();
+    await cmp['performBooking']();
 
     expect(fakes.auth.login).toHaveBeenCalledWith('/events/e-1/seats');
   });

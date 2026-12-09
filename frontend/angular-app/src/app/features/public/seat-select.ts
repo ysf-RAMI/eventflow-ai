@@ -73,26 +73,43 @@ import { EventArtwork } from '../../shared/event-artwork';
             @if (conflict(); as msg) {
               <div class="banner banner-warning" role="alert">{{ msg }}</div>
             }
+            @if (isPastEvent()) {
+              <div class="banner banner-warning" role="alert">
+                This event has already taken place — booking is closed.
+              </div>
+            }
 
             <app-seat-grid [seats]="seats()" [selectedIds]="selectedIds()" (toggle)="onToggle($event)" />
 
             <p class="board-note">
-              Times are event-local. Availability refreshes every {{ pollSeconds }}s while this page is visible,
+              Availability refreshes every {{ pollSeconds }}s while this page is visible,
               and your selection stays local until the system confirms a reservation.
             </p>
           </section>
 
           <aside class="aside">
-            <app-selection-summary
-              [seats]="selectedSeats()"
-              [submitting]="submitting()"
-              [readonly]="!canBook()"
-              [signInNeeded]="auth.initialized() && !auth.authenticated()"
-              [adminNote]="auth.initialized() && auth.isAdmin()"
-              (remove)="removeSeat($event)"
-              (clear)="clearSelection()"
-              (reserve)="reserve()"
-            />
+            @if (submitting()) {
+              <div class="processing" role="status" aria-live="polite">
+                <span class="spinner" aria-hidden="true"></span>
+                <p class="processing-title">Processing payment…</p>
+                <p class="processing-meta num">{{ elapsedSeconds() }}s</p>
+                <p class="processing-note">
+                  Your seats are held while the payment goes through.
+                  This takes about 20 seconds — keep this tab open.
+                </p>
+              </div>
+            } @else {
+              <app-selection-summary
+                [seats]="selectedSeats()"
+                [submitting]="submitting()"
+                [readonly]="!canBook() || isPastEvent()"
+                [signInNeeded]="auth.initialized() && !auth.authenticated()"
+                [adminNote]="auth.initialized() && auth.isAdmin()"
+                (remove)="removeSeat($event)"
+                (clear)="clearSelection()"
+                (reserve)="openReview()"
+              />
+            }
 
             <ol class="steps" aria-label="How reserving works">
               <li>
@@ -105,7 +122,7 @@ import { EventArtwork } from '../../shared/event-artwork';
               </li>
               <li>
                 <span class="step-num num">03</span>
-                <span class="step-body"><strong>Simulated payment</strong>No money is charged at any point.</span>
+                <span class="step-body"><strong>Payment</strong>Your seats stay held while the payment is processed.</span>
               </li>
             </ol>
           </aside>
@@ -113,7 +130,7 @@ import { EventArtwork } from '../../shared/event-artwork';
       }
 
       <!-- Mobile reserve bar: visible only with an active selection -->
-      @if (selected().length > 0 && !loading()) {
+      @if (selected().length > 0 && !loading() && !submitting()) {
         <div class="mobile-bar">
           <div class="mobile-bar-info">
             <span class="num count">{{ selected().length }} seat{{ selected().length === 1 ? '' : 's' }}</span>
@@ -122,10 +139,40 @@ import { EventArtwork } from '../../shared/event-artwork';
           <button
             class="btn btn-primary"
             type="button"
-            [disabled]="submitting() || !canBook()"
-            (click)="reserve()"
-          >{{ submitting() ? 'Reserving…' : 'Reserve' }}</button>
+            [disabled]="!canBook() || isPastEvent()"
+            (click)="openReview()"
+          >Review</button>
         </div>
+      }
+
+      <!-- Review step: the customer sees exactly what they are booking before it is placed. -->
+      @if (reviewOpen()) {
+        <div class="review-backdrop" (click)="closeReview()"></div>
+        <dialog #reviewDlg class="review" open aria-labelledby="review-title">
+          <h2 id="review-title">Review your booking</h2>
+          @if (event(); as ev) {
+            <p class="review-event">{{ ev.title }}</p>
+            <p class="meta num">{{ dateLabel(ev.date) }}</p>
+          }
+          <ul class="review-seats">
+            @for (seat of selectedSeats(); track seat.id) {
+              <li><span class="num seat-label">{{ seat.label }}</span><span class="num">{{ money(seat.priceCents) }}</span></li>
+            }
+          </ul>
+          <div class="review-total">
+            <span>Total</span>
+            <span class="num amount">{{ money(totalCents()) }}</span>
+          </div>
+          <p class="review-note">
+            Your seats are held for 15 minutes from confirm until checkout completes.
+          </p>
+          <div class="review-actions">
+            <button type="button" class="btn btn-secondary" (click)="closeReview()">Go back</button>
+            <button type="button" class="btn btn-primary" (click)="confirmReview()">
+              Confirm &amp; pay {{ money(totalCents()) }}
+            </button>
+          </div>
+        </dialog>
       }
     </div>
   `,
@@ -178,6 +225,47 @@ import { EventArtwork } from '../../shared/event-artwork';
     }
 
     .aside { display: flex; flex-direction: column; gap: var(--space-5); position: sticky; top: 88px; }
+
+    .processing {
+      background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
+      padding: var(--space-6); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2);
+    }
+    .spinner {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 3px solid var(--line-strong); border-top-color: var(--signal);
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .processing-title { margin: var(--space-2) 0 0; font-family: var(--font-display); font-size: var(--fs-section); }
+    .processing-meta { margin: 0; font-family: var(--font-mono); font-size: var(--fs-body); color: var(--ink-dim); }
+    .processing-note { margin: var(--space-2) 0 0; font-size: var(--fs-small); color: var(--ink-faint); line-height: 1.5; }
+
+    .review-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(10, 9, 12, 0.6); backdrop-filter: blur(4px);
+    }
+    .review {
+      position: fixed; z-index: 61; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
+      padding: var(--space-6); max-width: 440px; width: calc(100% - 32px);
+      background: var(--surface); color: var(--ink); box-shadow: var(--shadow-overlay);
+    }
+    .review h2 { margin: 0 0 var(--space-4); font-size: var(--fs-section); }
+    .review-event { margin: 0; font-family: var(--font-display); font-size: var(--fs-card-title); }
+    .review .meta { margin: 2px 0 var(--space-4); }
+    .review-seats { list-style: none; margin: 0 0 var(--space-4); padding: 0; border-top: 1px solid var(--line); }
+    .review-seats li {
+      display: flex; justify-content: space-between; padding: var(--space-2) 0;
+      border-bottom: 1px solid var(--line); font-size: var(--fs-secondary);
+    }
+    .seat-label { font-family: var(--font-mono); font-weight: 600; }
+    .review-total {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: var(--space-4); font-size: var(--fs-secondary); color: var(--ink-dim);
+    }
+    .review-total .amount { font-family: var(--font-display); font-size: 24px; color: var(--ink); }
+    .review-note { margin: 0 0 var(--space-5); font-size: var(--fs-small); color: var(--ink-faint); line-height: 1.5; }
+    .review-actions { display: flex; justify-content: flex-end; gap: var(--space-3); flex-wrap: wrap; }
 
     .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
     .steps li { display: grid; grid-template-columns: 28px 1fr; gap: var(--space-3); align-items: start; }
@@ -235,6 +323,8 @@ export class SeatSelectPage implements OnInit, OnDestroy {
   protected readonly notFound = signal(false);
   protected readonly updatedAt = signal('');
   protected readonly conflict = signal<string | null>(null);
+  protected readonly reviewOpen = signal(false);
+  protected readonly elapsedSeconds = signal(0);
 
   protected readonly pollSeconds = Math.round(APP_CONFIG.seatPollIntervalMs / 1000);
   protected eventId = '';
@@ -244,6 +334,13 @@ export class SeatSelectPage implements OnInit, OnDestroy {
   protected readonly selectedSeats = computed(() => this.selected());
   protected readonly canBook = computed(() => this.auth.authenticated() && this.auth.isCustomer());
   protected readonly totalCents = computed(() => this.selected().reduce((sum, s) => sum + s.priceCents, 0));
+  protected readonly isPastEvent = computed(() => {
+    const ev = this.event();
+    if (!ev?.date) return false;
+    return new Date(ev.date).getTime() < Date.now();
+  });
+
+  private elapsedTimer: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
     this.eventId = this.route.snapshot.paramMap.get('eventId') ?? '';
@@ -255,6 +352,7 @@ export class SeatSelectPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopPolling();
+    this.stopElapsedTimer();
     document.removeEventListener('visibilitychange', this.onVisibility);
   }
 
@@ -350,7 +448,40 @@ export class SeatSelectPage implements OnInit, OnDestroy {
     if (kept.length !== this.selected().length) this.selected.set(kept);
   }
 
-  protected async reserve(): Promise<void> {
+  /** Open the review step instead of booking immediately. */
+  protected openReview(): void {
+    if (this.submitting() || this.reviewOpen()) return;
+    if (this.selected().length === 0) return;
+    if (!this.canBook() || this.isPastEvent()) return;
+    this.reviewOpen.set(true);
+  }
+
+  protected closeReview(): void {
+    this.reviewOpen.set(false);
+  }
+
+  /** Confirmed in the review dialog: start the hold + payment round-trip. */
+  protected confirmReview(): void {
+    if (!this.reviewOpen() || this.submitting()) return;
+    this.reviewOpen.set(false);
+    this.startElapsedTimer();
+    void this.performBooking();
+  }
+
+  private startElapsedTimer(): void {
+    this.elapsedSeconds.set(0);
+    this.stopElapsedTimer();
+    this.elapsedTimer = setInterval(() => {
+      this.elapsedSeconds.update((s) => s + 1);
+    }, 1000);
+  }
+
+  private stopElapsedTimer(): void {
+    if (this.elapsedTimer) clearInterval(this.elapsedTimer);
+    this.elapsedTimer = null;
+  }
+
+  protected async performBooking(): Promise<void> {
     if (this.submitting() || !this.canBook() || !this.auth.initialized()) return;
     const seats = this.selected();
     if (seats.length === 0) return;
@@ -372,12 +503,14 @@ export class SeatSelectPage implements OnInit, OnDestroy {
     this.bookingsApi.create(request).subscribe({
       next: (booking) => {
         this.submitting.set(false);
+        this.stopElapsedTimer();
         void this.router.navigate(['/bookings', booking.id], {
           state: { seatLabels: seats.map((s) => s.label) },
         });
       },
       error: (err) => {
         this.submitting.set(false);
+        this.stopElapsedTimer();
         if (err.status === 409) {
           // Seats changed under us: refresh, prune, require a fresh explicit click.
           this.conflict.set('Some seats are no longer available. We refreshed the grid — review your selection and try again.');

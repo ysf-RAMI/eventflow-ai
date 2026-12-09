@@ -40,7 +40,9 @@ function parseLabel(label: string): { row: string; num: number } {
       <div class="grid-scroll" tabindex="0" aria-label="Seat grid, scrollable">
         @for (section of sections(); track section.name) {
           <section class="seat-section" [attr.aria-label]="'Section ' + section.name">
-            <h3 class="section-name">{{ section.name }}</h3>
+            @if (sections().length > 1) {
+              <h3 class="section-name">{{ section.name }}</h3>
+            }
             @for (row of section.rows; track row.key) {
               <div class="seat-row">
                 <span class="row-label num" aria-hidden="true">{{ row.key }}</span>
