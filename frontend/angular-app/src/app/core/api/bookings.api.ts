@@ -9,9 +9,14 @@ export class BookingsApi {
   private readonly http = inject(HttpClient);
   private readonly base = `${APP_CONFIG.apiBaseUrl}/api/bookings`;
 
-  /** Single atomic call: hold → simulated payment → confirm (G-02 Option A). */
-  create(request: BookingCreateRequest): Observable<Booking> {
-    return this.http.post<Booking>(`${this.base}/create`, request);
+  /** Step 1 — reserve: creates a REAL seat hold and returns the HELD booking. */
+  reserve(request: BookingCreateRequest): Observable<Booking> {
+    return this.http.post<Booking>(`${this.base}/reserve`, request);
+  }
+
+  /** Step 2 — pay: starts the demo payment; poll {@link get} until the status leaves PROCESSING. */
+  startPayment(bookingId: string): Observable<Booking> {
+    return this.http.post<Booking>(`${this.base}/${bookingId}/payment`, {});
   }
 
   list(): Observable<Booking[]> {

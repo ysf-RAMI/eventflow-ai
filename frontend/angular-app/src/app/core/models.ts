@@ -29,7 +29,7 @@ export interface AvailabilityResponse {
   sold: number;
 }
 
-export type BookingStatus = 'HELD' | 'CONFIRMED' | 'FAILED' | 'CANCELLED' | 'EXPIRED' | 'PENDING';
+export type BookingStatus = 'HELD' | 'PROCESSING' | 'CONFIRMED' | 'FAILED' | 'CANCELLED' | 'EXPIRED' | 'PENDING';
 
 /** Raw Booking entity as returned by the service. customerId/inventoryHoldId are internal — never render or persist them. */
 export interface Booking {

@@ -72,7 +72,18 @@ interface NavState {
               </div>
               <div><dt>Total</dt><dd class="num amount">{{ money(b.totalCents) }}</dd></div>
               <div><dt>Booked</dt><dd class="num">{{ formatTs(b.createdAt) }}</dd></div>
-              @if (seatLabels().length > 0) {
+              @if ((b.seats ?? []).length > 0) {
+                <div>
+                  <dt>Seats · {{ (b.seats ?? []).length }}</dt>
+                  <dd>
+                    <ul class="seat-lines num">
+                      @for (seat of b.seats ?? []; track seat.seatId) {
+                        <li><span>{{ seat.label }}</span><span>{{ money(seat.priceCents) }}</span></li>
+                      }
+                    </ul>
+                  </dd>
+                </div>
+              } @else if (seatLabels().length > 0) {
                 <div><dt>Seats</dt><dd class="num">{{ seatLabels().join(', ') }}</dd></div>
               }
               @if (showsHoldExpiry(b)) {
@@ -91,6 +102,9 @@ interface NavState {
               } @else if (b.status === 'HELD' || b.status === 'PENDING') {
                 <li>The seats are held until the time above.</li>
                 <li>Refresh this page to see the latest status.</li>
+              } @else if (b.status === 'PROCESSING') {
+                <li>The demo payment is running right now — your seats stay held.</li>
+                <li>Refresh this page for the result.</li>
               } @else {
                 <li>This booking is no longer active.</li>
                 <li>Pick another event to start a new reservation.</li>
@@ -182,6 +196,8 @@ interface NavState {
     .facts div:last-child { border-bottom: 0; }
     .facts dt { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); }
     .facts dd { margin: 0; font-size: var(--fs-secondary); font-weight: 500; text-align: right; }
+    .seat-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+    .seat-lines li { display: flex; justify-content: flex-end; gap: var(--space-4); }
     .amount { font-family: var(--font-display); font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
     .ref-btn {
       border: 0; background: none; font: inherit; cursor: pointer; padding: 0;
@@ -236,6 +252,7 @@ export class BookingDetailPage implements OnInit {
       case 'FAILED': return 'Booking failed';
       case 'CANCELLED': return 'Booking cancelled';
       case 'HELD': return 'Seats held';
+      case 'PROCESSING': return 'Payment processing';
       case 'EXPIRED': return 'Booking expired';
       default: return 'Booking';
     }
@@ -247,6 +264,7 @@ export class BookingDetailPage implements OnInit {
     switch (b.status) {
       case 'CONFIRMED': return 'Your seats are reserved. Keep this reference — it is how the booking is identified.';
       case 'HELD': return 'The seats are held for you while the payment is processed. Refresh to see the latest status.';
+      case 'PROCESSING': return 'The demo payment is running — your seats stay held. Refresh to see the latest status.';
       case 'PENDING': return 'The reservation is still being processed. Refresh to see the latest status.';
       case 'FAILED': return 'The payment did not succeed, so the seats were released. Nothing was charged.';
       case 'CANCELLED': return 'This booking was cancelled and its seats were released.';

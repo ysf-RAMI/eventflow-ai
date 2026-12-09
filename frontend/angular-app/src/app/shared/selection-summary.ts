@@ -19,7 +19,6 @@ import { formatMoney } from '../core/format';
           @for (seat of seats(); track seat.id) {
             <li class="seat-row">
               <span class="num seat-label">{{ seat.label }}</span>
-              <span class="meta">{{ seat.section }}</span>
               <span class="num price">{{ money(seat.priceCents) }}</span>
               <button type="button" class="remove" (click)="remove.emit(seat.id)" [attr.aria-label]="'Remove seat ' + seat.label">×</button>
             </li>

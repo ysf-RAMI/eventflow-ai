@@ -6,6 +6,7 @@ type Tone = 'success' | 'warning' | 'danger' | 'neutral' | 'info';
 const BOOKING: Record<string, { label: string; tone: Tone }> = {
   PENDING: { label: 'Pending', tone: 'info' },
   HELD: { label: 'Held', tone: 'warning' },
+  PROCESSING: { label: 'Processing payment', tone: 'info' },
   CONFIRMED: { label: 'Confirmed', tone: 'success' },
   FAILED: { label: 'Failed', tone: 'danger' },
   CANCELLED: { label: 'Cancelled', tone: 'neutral' },

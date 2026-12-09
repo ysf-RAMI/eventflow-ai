@@ -116,16 +116,18 @@ describe('BookingsApi — endpoints', () => {
     TestBed.configureTestingModule({ providers: [{ provide: HttpClient, useValue: http }] });
   });
 
-  it('posts the atomic create call and exposes list/get/cancel', () => {
+  it('posts the reserve call, the payment start, and exposes list/get/cancel', () => {
     const api = TestBed.inject(BookingsApi);
     const body = { eventId: 'e-1', items: [{ seatId: 's-1', priceCents: 4500 }] };
-    firstValueFrom(api.create(body));
+    firstValueFrom(api.reserve(body));
+    firstValueFrom(api.startPayment('b-1'));
     firstValueFrom(api.list());
     firstValueFrom(api.get('b-1'));
     firstValueFrom(api.cancel('b-1'));
 
     const http = TestBed.inject(HttpClient) as unknown as HttpFake;
-    expect(http.post).toHaveBeenCalledWith(`${BASE_BOOKINGS}/create`, body);
+    expect(http.post).toHaveBeenCalledWith(`${BASE_BOOKINGS}/reserve`, body);
+    expect(http.post).toHaveBeenCalledWith(`${BASE_BOOKINGS}/b-1/payment`, {});
     expect(http.get.mock.calls.map((c) => c[0])).toEqual([BASE_BOOKINGS, `${BASE_BOOKINGS}/b-1`]);
     expect(http.delete).toHaveBeenCalledWith(`${BASE_BOOKINGS}/b-1`);
   });

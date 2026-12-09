@@ -36,7 +36,7 @@ const booking: Booking = {
 
 interface SharedFakes {
   seatsApi: { list: ReturnType<typeof vi.fn>; availability: ReturnType<typeof vi.fn> };
-  bookingsApi: { create: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn> };
+  bookingsApi: { reserve: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn>; startPayment: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn> };
   auth: {
     authenticated: ReturnType<typeof vi.fn>;
     isCustomer: ReturnType<typeof vi.fn>;
@@ -56,19 +56,28 @@ function stubMatchMedia(): void {
 
 /**
  * Boots SeatSelectPage (the page that submits the booking) and pre-selects one seat,
- * so `performBooking()` is the request handler under test.
+ * so the checkout flow is the handler under test.
  */
 function setupSeatSelect(
   eventsApi: { get: () => Observable<unknown> },
   authOverrides: Partial<SharedFakes['auth']> = {},
+  bookingsApiOverride?: SharedFakes['bookingsApi'],
 ): {
   fixture: ReturnType<typeof TestBed.createComponent<SeatSelectPage>>;
   cmp: SeatSelectPage;
   fakes: SharedFakes;
+  router: { navigate: ReturnType<typeof vi.fn> };
 } {
+  const routerMock = { navigate: vi.fn(() => Promise.resolve(true)) };
   const fakes: SharedFakes = {
     seatsApi: { list: vi.fn(() => of([seat])), availability: vi.fn(() => of(availability)) },
-    bookingsApi: { create: vi.fn(() => of(booking)), list: vi.fn(() => of([])) },
+    bookingsApi: bookingsApiOverride ?? {
+      reserve: vi.fn(() => of(booking)),
+      list: vi.fn(() => of([])),
+      startPayment: vi.fn(() => of(booking)),
+      get: vi.fn(() => of(booking)),
+      cancel: vi.fn(() => of(undefined)),
+    },
     auth: {
       authenticated: vi.fn(() => true),
       isCustomer: vi.fn(() => true),
@@ -81,7 +90,7 @@ function setupSeatSelect(
   stubMatchMedia();
   TestBed.configureTestingModule({
     providers: [
-      { provide: Router, useValue: { navigate: vi.fn(() => Promise.resolve(true)) } },
+      { provide: Router, useValue: routerMock },
       { provide: EventsApi, useValue: eventsApi },
       { provide: SeatsApi, useValue: fakes.seatsApi },
       { provide: BookingsApi, useValue: fakes.bookingsApi },
@@ -96,110 +105,131 @@ function setupSeatSelect(
   fixture.detectChanges();
   const cmp = fixture.componentInstance;
   cmp['onToggle'](seat);
-  return { fixture, cmp, fakes };
+  return { fixture, cmp, fakes, router: routerMock };
 }
 
-describe('Booking request handling — SeatSelectPage.performBooking()', () => {
+describe('Two-step checkout — SeatSelectPage', () => {
+  const holdExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+  const heldBooking: Booking = {
+    ...booking,
+    status: 'HELD',
+    inventoryHoldId: 'h-1',
+    holdExpiresAt,
+    seats: [{ seatId: 's-1', label: 'A1', priceCents: 4500 }],
+  };
+
   afterEach(() => {
     TestBed.resetTestingModule();
+    vi.useRealTimers();
   });
 
-  it('submits the atomic create call once with the selected seats', async () => {
-    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
+  it('openCheckout reserves once and opens the modal with the HELD booking', () => {
+    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) }, {}, {
+      reserve: vi.fn(() => of(heldBooking)),
+      list: vi.fn(() => of([])),
+      startPayment: vi.fn(),
+      get: vi.fn(),
+      cancel: vi.fn(),
+    });
 
-    await cmp['performBooking']();
+    cmp['openCheckout']();
 
-    expect(fakes.bookingsApi.create).toHaveBeenCalledTimes(1);
-    expect(fakes.bookingsApi.create).toHaveBeenCalledWith({
+    expect(fakes.bookingsApi.reserve).toHaveBeenCalledTimes(1);
+    expect(fakes.bookingsApi.reserve).toHaveBeenCalledWith({
       eventId: 'e-1',
       items: [{ seatId: 's-1', priceCents: 4500 }],
     });
-    expect(cmp['submitting']()).toBe(false);
+    expect(cmp['checkout']()?.status).toBe('HELD');
+    expect(cmp['checkoutPhase']()).toBe('held');
   });
 
-  it('ignores further review confirmations while a submission is pending', () => {
-    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
-    const pending = new Subject<Booking>();
-    fakes.bookingsApi.create.mockReturnValue(pending);
+  it('does not reserve for a visitor who is not a booking customer', () => {
+    const api = { reserve: vi.fn(), list: vi.fn(() => of([])), startPayment: vi.fn(), get: vi.fn(), cancel: vi.fn() };
+    const { cmp } = setupSeatSelect({ get: () => of(event) }, { isCustomer: vi.fn(() => false) }, api);
 
-    cmp['performBooking']();
-    cmp['performBooking']();
+    cmp['openCheckout']();
 
-    expect(fakes.bookingsApi.create).toHaveBeenCalledTimes(1);
-    expect(cmp['submitting']()).toBe(true);
-    pending.complete();
+    expect(api.reserve).not.toHaveBeenCalled();
   });
 
-  it('does not submit at all when the visitor is not a booking customer', async () => {
-    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) }, { isCustomer: vi.fn(() => false) });
-
-    await cmp['performBooking']();
-
-    expect(fakes.bookingsApi.create).not.toHaveBeenCalled();
-  });
-
-  it('opens the review step on openReview and books on confirmReview', async () => {
-    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
-
-    cmp['openReview']();
-    expect(cmp['reviewOpen']()).toBe(true);
-    expect(fakes.bookingsApi.create).not.toHaveBeenCalled();
-
-    cmp['confirmReview']();
-    expect(cmp['reviewOpen']()).toBe(false);
-    await Promise.resolve();
-    expect(fakes.bookingsApi.create).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not open the review step with no seats selected', () => {
-    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
-    cmp['clearSelection']();
-
-    cmp['openReview']();
-
-    expect(cmp['reviewOpen']()).toBe(false);
-    expect(fakes.bookingsApi.create).not.toHaveBeenCalled();
-  });
-
-  it('does not open the review step for a past event', () => {
+  it('does not reserve an event that has ended', () => {
     const pastEvent: EventResponse = { ...event, date: '2020-01-22T21:00:00' };
-    const { cmp, fakes } = setupSeatSelect({ get: () => of(pastEvent) });
+    const api = { reserve: vi.fn(), list: vi.fn(() => of([])), startPayment: vi.fn(), get: vi.fn(), cancel: vi.fn() };
+    const { cmp } = setupSeatSelect({ get: () => of(pastEvent) }, {}, api);
 
-    cmp['openReview']();
+    cmp['openCheckout']();
 
-    expect(cmp['isPastEvent']()).toBe(true);
-    expect(cmp['reviewOpen']()).toBe(false);
-    expect(fakes.bookingsApi.create).not.toHaveBeenCalled();
+    expect(api.reserve).not.toHaveBeenCalled();
   });
 
-  it('surfaces a conflict on 409 and refreshes the grid', async () => {
-    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
-    fakes.bookingsApi.create.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+  it('surfaces a conflict and refreshes the grid when the reserve is rejected with 409', () => {
+    const api = {
+      reserve: vi.fn(() => throwError(() => ({ status: 409 }))),
+      list: vi.fn(() => of([])), startPayment: vi.fn(), get: vi.fn(), cancel: vi.fn(),
+    };
+    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) }, {}, api);
 
-    await cmp['performBooking']();
+    cmp['openCheckout']();
 
-    expect(cmp['submitting']()).toBe(false);
     expect(cmp['conflict']()).toContain('no longer available');
     expect(fakes.seatsApi.list).toHaveBeenCalledTimes(2); // initial load + refresh
   });
 
-  it('surfaces a retryable message on other API errors', async () => {
-    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
-    fakes.bookingsApi.create.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+  it('confirmPayment starts the payment and navigates once the booking confirms', () => {
+    vi.useFakeTimers();
+    const confirmed: Booking = { ...heldBooking, status: 'CONFIRMED' };
+    const api = {
+      reserve: vi.fn(() => of(heldBooking)),
+      list: vi.fn(() => of([])),
+      startPayment: vi.fn(() => of(heldBooking)),
+      get: vi.fn(() => of(confirmed)),
+      cancel: vi.fn(),
+    };
+    const { cmp, router } = setupSeatSelect({ get: () => of(event) }, {}, api);
 
-    await cmp['performBooking']();
+    cmp['openCheckout']();
+    cmp['confirmPayment']();
+    expect(cmp['checkoutPhase']()).toBe('paying');
+    vi.advanceTimersByTime(2000); // first poll
 
-    expect(cmp['submitting']()).toBe(false);
-    expect(cmp['conflict']()).toContain('try again');
+    expect(api.startPayment).toHaveBeenCalledWith('b-12345678');
+    expect(api.get).toHaveBeenCalledWith('b-12345678');
+    expect(router.navigate).toHaveBeenCalledWith(['/bookings', 'b-12345678']);
   });
 
-  it('redirects to login when the API rejects with 401', async () => {
-    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) });
-    fakes.bookingsApi.create.mockReturnValueOnce(throwError(() => ({ status: 401 })));
+  it('an expired hold at payment start lands in the expired phase', () => {
+    const api = {
+      reserve: vi.fn(() => of(heldBooking)),
+      list: vi.fn(() => of([])),
+      startPayment: vi.fn(() => throwError(() => ({ status: 409, error: 'Your seat hold has expired' }))),
+      get: vi.fn(),
+      cancel: vi.fn(),
+    };
+    const { cmp } = setupSeatSelect({ get: () => of(event) }, {}, api);
 
-    await cmp['performBooking']();
+    cmp['openCheckout']();
+    cmp['confirmPayment']();
 
-    expect(fakes.auth.login).toHaveBeenCalledWith('/events/e-1/seats');
+    expect(cmp['checkoutPhase']()).toBe('expired');
+  });
+
+  it('cancelCheckout releases the hold and closes the modal', () => {
+    const api = {
+      reserve: vi.fn(() => of(heldBooking)),
+      list: vi.fn(() => of([])),
+      startPayment: vi.fn(),
+      get: vi.fn(),
+      cancel: vi.fn(() => of(undefined)),
+    };
+    const { cmp, fakes } = setupSeatSelect({ get: () => of(event) }, {}, api);
+
+    cmp['openCheckout']();
+    cmp['cancelCheckout']();
+
+    expect(api.cancel).toHaveBeenCalledWith('b-12345678');
+    expect(cmp['checkout']()).toBeNull();
+    expect(fakes.seatsApi.list).toHaveBeenCalledTimes(2); // initial load + refresh
   });
 });
 
