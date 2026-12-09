@@ -29,7 +29,11 @@ import { AuthService } from '../core/auth/auth.service';
           }
         </nav>
         <div class="account">
-          @if (auth.authenticated()) {
+          @if (!auth.initialized()) {
+            <!-- Silent SSO still resolving: show a neutral skeleton instead of a Sign in button,
+                 so an already-logged-in user never sees the signed-out state flash. -->
+            <span class="avatar skeleton" aria-hidden="true"></span>
+          } @else if (auth.authenticated()) {
             <div class="menu-wrap">
               <button
                 class="avatar"
@@ -139,6 +143,8 @@ import { AuthService } from '../core/auth/auth.service';
       transition: border-color var(--motion-fast) var(--ease-out);
     }
     .avatar:hover { border-color: var(--signal-text); }
+    .avatar.skeleton { animation: avatar-pulse 1.2s ease-in-out infinite; }
+    @keyframes avatar-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.85; } }
     .menu {
       position: absolute; right: 0; top: calc(100% + 8px);
       min-width: 220px; padding: var(--space-2);
