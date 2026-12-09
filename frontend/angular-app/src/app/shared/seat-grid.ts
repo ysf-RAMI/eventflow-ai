@@ -82,10 +82,16 @@ function parseLabel(label: string): { row: string; num: number } {
               [class.selected]="isSelected(seat.id)"
               [disabled]="seat.status !== 'AVAILABLE' || readonly()"
               [attr.aria-pressed]="isSelected(seat.id)"
+              [attr.aria-label]="seatName(seat)"
+              [attr.data-seat-id]="seat.id"
               (click)="toggle.emit(seat)"
             >
               <span class="num seat-id">{{ seat.label }}</span>
-              <span class="meta">{{ seat.section }} · {{ statusLabel(seat) }}</span>
+              @if (sections().length > 1) {
+                <span class="meta">{{ seat.section }} · {{ statusLabel(seat) }}</span>
+              } @else {
+                <span class="meta">{{ statusLabel(seat) }}</span>
+              }
               <span class="num price">{{ money(seat.priceCents) }}</span>
             </button>
           </li>
