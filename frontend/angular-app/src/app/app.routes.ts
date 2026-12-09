@@ -97,6 +97,13 @@ export const routes: Routes = [
         data: { title: 'Policies' },
       },
       {
+        // Deep links from assistant citations: /policies/<doc>#<section>.
+        path: 'policies/:docName',
+        loadComponent: () => import('./features/public/policies').then((m) => m.PoliciesPage),
+        title: 'Policies — EventFlow',
+        data: { title: 'Policies' },
+      },
+      {
         path: 'forbidden',
         component: ForbiddenPage,
         title: 'Access denied — EventFlow',
