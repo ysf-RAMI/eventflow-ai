@@ -261,7 +261,7 @@ public class BookingService {
         return withSeats(booking);
     }
 
-    /** Background completion: simulate (≈20s), then confirm the hold or release it. */
+    /** Background completion: simulate (a few seconds), then confirm the hold or release it. */
     private void completePayment(UUID bookingId) {
         Booking booking = bookingRepository.findById(bookingId).orElse(null);
         if (booking == null || booking.getStatus() != BookingStatus.PROCESSING) {

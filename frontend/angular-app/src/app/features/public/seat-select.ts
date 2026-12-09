@@ -18,7 +18,7 @@ import { EventArtwork } from '../../shared/event-artwork';
  * Selection is local until the two-step checkout completes:
  *   1. Review → reserve: a REAL server-side hold is taken (seats become HELD).
  *   2. Checkout modal: hold countdown from the server expiry, then "Confirm
- *      demo payment" runs the 20s simulated payment while the client polls
+ *      demo payment" runs the simulated payment while the client polls
  *      the booking until CONFIRMED / FAILED / EXPIRED.
  */
 @Component({
@@ -174,7 +174,7 @@ import { EventArtwork } from '../../shared/event-artwork';
               <h2 id="checkout-title">Payment processing</h2>
               <p class="paying-meta num">{{ payElapsed() }}s</p>
               <p class="paying-note">
-                Your seats stay held while the payment runs — this takes about 20 seconds.
+                Your seats stay held while the payment runs — this takes a few seconds.
                 Keep this window open.
               </p>
             </div>

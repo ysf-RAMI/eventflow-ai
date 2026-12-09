@@ -25,7 +25,7 @@ public class PaymentSimulator {
     }
 
     /**
-     * Takes {@code payment.simulation.delay-millis} (20s in the deployed
+     * Takes {@code payment.simulation.delay-millis} (8s in the deployed
      * configuration) before returning. While it runs the seats stay HELD in
      * inventory and the booking is HELD — the visible "processing payment"
      * state of the checkout.
