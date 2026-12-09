@@ -11,16 +11,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Seat pricing is deterministic and presentable: every price is a round tens
- * figure between 10 and 250, and front rows cost more than back rows.
+ * figure between 100 and 250, and front rows cost more than back rows.
  */
 class SeatGeneratorTest {
 
     @Test
-    void everyPriceIsARoundTierBetweenTenAndTwoHundredFifty() {
+    void everyPriceIsARoundTierBetweenOneHundredAndTwoHundredFifty() {
         List<SeatSpec> seats = new SeatGenerator().generate(UUID.randomUUID());
         assertTrue(seats.size() >= SeatGenerator.MIN_SEATS);
         for (SeatSpec seat : seats) {
-            assertTrue(seat.priceCents() >= 1_000 && seat.priceCents() <= 25_000,
+            assertTrue(seat.priceCents() >= 10_000 && seat.priceCents() <= 25_000,
                     "price out of range: " + seat.priceCents());
             assertEquals(0, seat.priceCents() % 5_000, "price not a round tier: " + seat.priceCents());
         }

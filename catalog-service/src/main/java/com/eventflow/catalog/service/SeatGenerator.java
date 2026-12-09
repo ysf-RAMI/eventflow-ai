@@ -10,7 +10,8 @@ import java.util.UUID;
 
 /**
  * Generates a seat map with deterministic tiered pricing: front rows cost more,
- * every price is a round tens figure between 10 and 250 (no random cents).
+ * every price is a round figure between 100 and 250 (owner-confirmed range, no
+ * random cents).
  */
 @Component
 public class SeatGenerator {
@@ -21,7 +22,7 @@ public class SeatGenerator {
     static final String SECTION = "GENERAL";
 
     /** priceCents tiers, front rows first; two consecutive rows share a tier. */
-    static final long[] TIER_PRICES_CENTS = {25_000, 20_000, 15_000, 10_000, 5_000};
+    static final long[] TIER_PRICES_CENTS = {25_000, 20_000, 15_000, 10_000};
 
     public List<SeatSpec> generate(UUID eventId) {
         Random random = new Random(
