@@ -147,11 +147,16 @@ export class PoliciesPage implements OnInit {
     return this.renderedDoc[doc.name];
   }
 
-  private scrollToFragment(): void {
+  private scrollToFragment(attempt = 0): void {
     if (!this.fragment()) return;
     setTimeout(() => {
       const el = document.getElementById(this.fragment());
-      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (attempt < 10) {
+        // Sections render per document; retry until the anchor exists and has layout.
+        this.scrollToFragment(attempt + 1);
+      }
+    }, 150);
   }
 }

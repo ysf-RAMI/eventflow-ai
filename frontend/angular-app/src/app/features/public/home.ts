@@ -264,6 +264,6 @@ export class HomePage implements OnInit {
 
   protected featuredWhen(): string {
     const ev = this.featured();
-    return ev ? `${formatEventDayTime(ev.date)} · event local time` : '';
+    return ev ? formatEventDayTime(ev.date) : '';
   }
 }

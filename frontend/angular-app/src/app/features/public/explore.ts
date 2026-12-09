@@ -122,7 +122,7 @@ interface DayGroup {
                         </span>
                         <span class="row-main">
                           <span class="row-title">{{ ev.title }}</span>
-                          <span class="row-sub num">{{ timeLabel(ev.date) }} · event local time</span>
+                          <span class="row-sub num">{{ timeLabel(ev.date) }}</span>
                         </span>
                         <span class="row-cta">
                           <span class="cta-text">View event</span>

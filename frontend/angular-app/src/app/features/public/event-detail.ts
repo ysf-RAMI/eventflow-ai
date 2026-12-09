@@ -40,7 +40,7 @@ import { StateBlock } from '../../shared/state-block';
 
                 <div class="when">
                   <span class="when-day">{{ dateBig() }}</span>
-                  <span class="when-time num">{{ timeLabel() }} · event local time</span>
+                  <span class="when-time num">{{ timeLabel() }}</span>
                 </div>
 
                 @if (availability(); as av) {
@@ -356,7 +356,7 @@ export class EventDetailPage implements OnInit {
   protected dateBig(): string {
     const d = parseLocalDateTime(this.event()?.date);
     return d
-      ? d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })
+      ? d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
       : '';
   }
 
