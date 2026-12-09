@@ -133,9 +133,10 @@ export class PoliciesPage implements OnInit {
 
   protected renderDoc(doc: PolicyDoc): string {
     if (!this.renderedDoc[doc.name]) {
-      // Same slug rule as the backend's citation URLs (AgentChatService.policyUrl).
+      // Same slug rule as the backend's citation URLs (AgentChatService.policyUrl);
+      // h2–h5 because citations can reference any section heading level.
       const html = renderMarkdown(doc.markdown).replace(
-        /<h([3-5])>([\s\S]*?)<\/h\1>/g,
+        /<h([2-5])>([\s\S]*?)<\/h\1>/g,
         (_m, level: string, inner: string) => {
           const text = inner.replace(/<[^>]+>/g, '');
           const slug = text.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
