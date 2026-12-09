@@ -16,6 +16,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -174,7 +175,14 @@ class ArtworkStorageServiceTest {
         // URL-encoded traversal is not decoded by Path — it resolves to a
         // literal in-root segment that simply does not exist (null, no escape).
         assertEquals(null, storage.load("events/%2e%2e/x.png"));
-        assertEquals(null, storage.load("C:\\windows\\system32\\x.png"));
+        // Platform-dependent: on Windows a drive letter is an absolute path and
+        // is rejected outright; on Linux it resolves to a literal in-root
+        // segment that does not exist (null).
+        try {
+            assertNull(storage.load("C:\\windows\\system32\\x.png"));
+        } catch (IllegalArgumentException expectedOnWindows) {
+            // rejected as an absolute path
+        }
     }
 
     @Test

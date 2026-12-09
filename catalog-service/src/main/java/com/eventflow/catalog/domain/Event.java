@@ -45,7 +45,6 @@ public class Event {
         if (createdBy == null || title == null || title.isBlank() || date == null) {
             throw new IllegalArgumentException("Creator, title and date are required");
         }
-        requireFutureDate(date);
         Event event = new Event();
         event.id = UUID.randomUUID();
         event.createdBy = createdBy;
@@ -62,7 +61,6 @@ public class Event {
             throw new IllegalStateException("Only draft events can be updated");
         }
         requireTitleAndDate(title, date);
-        requireFutureDate(date);
         this.title = title;
         this.description = description;
         this.date = date;
@@ -95,14 +93,10 @@ public class Event {
     }
 
     /**
-     * Events live on a public catalogue — a date already in the past cannot be
-     * created, updated or published (customers must never be able to book it).
+     * Past dates are allowed: admins can create intentional historical events.
+     * Preventing bookings of events that have already taken place is enforced
+     * by the booking service, not by the catalogue.
      */
-    private static void requireFutureDate(LocalDateTime date) {
-        if (date != null && date.isBefore(LocalDateTime.now())) {
-            throw new IllegalArgumentException("The event date must be in the future");
-        }
-    }
 
 
 
@@ -110,7 +104,6 @@ public class Event {
         if (status != EventStatus.DRAFT) {
             throw new IllegalStateException("Only draft events can be published");
         }
-        requireFutureDate(this.date);
         status = EventStatus.PUBLISHED;
     }
 
