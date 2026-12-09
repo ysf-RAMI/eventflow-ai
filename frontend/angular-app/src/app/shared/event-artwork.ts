@@ -1,6 +1,6 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { APP_CONFIG } from '../core/config';
-import { formatEventDate, parseLocalDateTime } from '../core/format';
+import { formatEventDateBadge, parseLocalDateTime } from '../core/format';
 
 /**
  * Event artwork.
@@ -232,7 +232,7 @@ export class EventArtwork {
   }
 
   protected dateLabel(): string {
-    return formatEventDate(this.date()).toUpperCase();
+    return formatEventDateBadge(this.date()).toUpperCase();
   }
 
   protected fallbackGradient(): string {
@@ -250,7 +250,7 @@ export class EventArtwork {
 
   protected ariaLabel(): string {
     const d = parseLocalDateTime(this.date());
-    const when = d ? `, ${formatEventDate(this.date())}` : '';
+    const when = d ? `, ${formatEventDateBadge(this.date())}` : '';
     return `${this.title() || 'Event'} artwork${when}`;
   }
 }

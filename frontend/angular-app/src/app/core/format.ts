@@ -7,14 +7,21 @@ import { APP_CONFIG } from './config';
 export function formatMoney(cents: number | null | undefined): string {
   if (cents === null || cents === undefined || Number.isNaN(cents)) return '—';
   const major = cents / 100;
+  // Round configured prices render as clean integers (150, not 150.00).
+  if (cents % 100 === 0) {
+    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(major)
+      + (APP_CONFIG.currencyLabel ? ` ${APP_CONFIG.currencyLabel}` : '');
+  }
   return new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(major) + (APP_CONFIG.currencyLabel ? ` ${APP_CONFIG.currencyLabel}` : '');
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /**
  * Parses "yyyy-MM-ddTHH:mm:ss" as wall-clock parts. The value has no offset (G-08),
@@ -30,7 +37,14 @@ export function parseLocalDateTime(value: string | null | undefined): Date | nul
 export function formatEventDate(value: string | null | undefined): string {
   const d = parseLocalDateTime(value);
   if (!d) return value ?? 'Date to be announced';
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** Compact badge date (artwork tiles only) — "Sat 9 Dec 2026". */
+export function formatEventDateBadge(value: string | null | undefined): string {
+  const d = parseLocalDateTime(value);
+  if (!d) return value ?? 'Date to be announced';
+  return `${DAYS_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 /** Compact date without weekday — for previews and dense rows. */
@@ -48,12 +62,12 @@ export function formatEventTime(value: string | null | undefined): string {
   return `${hh}:${mm}`;
 }
 
-/** Compact card line: "Fri 22 Jan 2027 · 21:00" — full date with year. */
+/** Card line: "Friday, 22 January 2027 · 21:30" — full date with year. */
 export function formatEventDayTime(value: string | null | undefined): string {
   const d = parseLocalDateTime(value);
   if (!d) return value ?? 'Date to be announced';
   const time = formatEventTime(value);
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}${time ? ` · ${time}` : ''}`;
+  return `${formatEventDate(value)}${time ? ` · ${time}` : ''}`;
 }
 
 /** Full date and time, no timezone qualifier — dates are stored exactly as entered. */

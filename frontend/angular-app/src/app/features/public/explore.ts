@@ -309,7 +309,7 @@ export class ExplorePage implements OnInit {
       .map(([key, list]) => {
         const d = parseLocalDateTime(list[0].date);
         const label = d
-          ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+          ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
           : 'Date to be announced';
         const dow = d ? d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase() : '—';
         const dateLabel = d

@@ -2,10 +2,14 @@ import { formatMoney } from './format';
 import { APP_CONFIG } from './config';
 
 describe('formatMoney — unitless amounts (G-07)', () => {
-  it('renders bare major-unit amounts with two decimals and no currency symbol', () => {
-    expect(formatMoney(4500)).toBe('45.00');
-    expect(formatMoney(0)).toBe('0.00');
+  it('renders round configured prices as clean integers, no raw cents', () => {
+    expect(formatMoney(15000)).toBe('150');
+    expect(formatMoney(0)).toBe('0');
+  });
+
+  it('keeps two decimals only for genuinely fractional amounts', () => {
     expect(formatMoney(123456)).toBe('1,234.56');
+    expect(formatMoney(4620)).toBe('46.20');
   });
 
   it('never emits a currency name or symbol', () => {
