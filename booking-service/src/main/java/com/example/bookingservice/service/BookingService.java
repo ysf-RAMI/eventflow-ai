@@ -14,8 +14,13 @@ import com.example.bookingservice.feign.InventoryServiceRestClient;
 import com.example.bookingservice.feign.PaymentServiceRestClient;
 import com.example.bookingservice.repository.BookingItemRepository;
 import com.example.bookingservice.repository.BookingRepository;
+import com.example.bookingservice.security.ServiceTokenHolder;
 import feign.FeignException;
 import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -47,6 +52,8 @@ import java.util.concurrent.ExecutorService;
  */
 @Service
 public class BookingService {
+
+    private static final Logger log = LoggerFactory.getLogger(BookingService.class);
 
     private final BookingRepository bookingRepository;
     private final InventoryServiceRestClient inventoryServiceRestClient;
@@ -235,7 +242,22 @@ public class BookingService {
         booking.setStatus(BookingStatus.PROCESSING);
 
         UUID scheduledId = booking.getId();
-        paymentExecutor.submit(() -> completePayment(scheduledId));
+        String authorization = SecurityContextHolder.getContext().getAuthentication()
+                instanceof JwtAuthenticationToken authentication
+                ? "Bearer " + authentication.getToken().getTokenValue()
+                : null;
+        paymentExecutor.submit(() -> {
+            // The executor thread has no SecurityContext, so the Feign calls made
+            // while the demo payment runs must reuse the caller's token.
+            if (authorization != null) {
+                ServiceTokenHolder.set(authorization);
+            }
+            try {
+                completePayment(scheduledId);
+            } finally {
+                ServiceTokenHolder.clear();
+            }
+        });
         return withSeats(booking);
     }
 
@@ -249,6 +271,7 @@ public class BookingService {
             PaymentServiceRestClient.PaymentResponse payment = paymentServiceRestClient.simulate(
                     new PaymentServiceRestClient.SimulatePaymentRequest(booking.getId(), booking.getTotalCents()));
             if (payment.status() != PaymentServiceRestClient.PaymentStatus.SUCCEEDED) {
+                log.warn("Demo payment for booking {} returned {}, releasing the hold", bookingId, payment.status());
                 releaseQuietly(booking);
                 booking.setStatus(BookingStatus.FAILED);
                 bookingRepository.save(booking);
@@ -261,10 +284,12 @@ public class BookingService {
             } catch (RuntimeException expired) {
                 // The hold was swept (or released) while payment was running —
                 // the seats are back on sale and the booking can never confirm.
+                log.warn("Hold for booking {} no longer confirmable after payment — marking EXPIRED", bookingId, expired);
                 booking.setStatus(BookingStatus.EXPIRED);
                 bookingRepository.save(booking);
             }
         } catch (RuntimeException failure) {
+            log.error("Demo payment for booking {} failed", bookingId, failure);
             Booking reloaded = bookingRepository.findById(bookingId).orElse(null);
             if (reloaded != null && reloaded.getStatus() == BookingStatus.PROCESSING) {
                 releaseQuietly(reloaded);

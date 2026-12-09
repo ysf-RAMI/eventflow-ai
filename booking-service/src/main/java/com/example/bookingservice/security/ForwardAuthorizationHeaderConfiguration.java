@@ -17,6 +17,13 @@ public class ForwardAuthorizationHeaderConfiguration {
                 requestTemplate.header(
                         "Authorization",
                         "Bearer " + authentication.getToken().getTokenValue());
+            } else {
+                // Background threads (payment executor) have no SecurityContext;
+                // fall back to the token captured when the task was scheduled.
+                String forwarded = ServiceTokenHolder.get();
+                if (forwarded != null) {
+                    requestTemplate.header("Authorization", forwarded);
+                }
             }
         };
     }
