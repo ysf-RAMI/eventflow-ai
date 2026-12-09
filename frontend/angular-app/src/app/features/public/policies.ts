@@ -133,24 +133,33 @@ export class PoliciesPage implements OnInit {
 
   protected renderDoc(doc: PolicyDoc): string {
     if (!this.renderedDoc[doc.name]) {
-      // Same slug rule as the backend's citation URLs (AgentChatService.policyUrl);
-      // h2–h5 because citations can reference any section heading level.
-      const html = renderMarkdown(doc.markdown).replace(
-        /<h([2-5])>([\s\S]*?)<\/h\1>/g,
-        (_m, level: string, inner: string) => {
-          const text = inner.replace(/<[^>]+>/g, '');
-          const slug = text.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-          return `<h${level} id="${slug}">${inner}</h${level}>`;
-        },
-      );
-      this.renderedDoc[doc.name] = html;
+      this.renderedDoc[doc.name] = renderMarkdown(doc.markdown);
     }
     return this.renderedDoc[doc.name];
+  }
+
+  /**
+   * Section-heading ids can't ride on [innerHTML] — Angular's sanitizer strips
+   * id attributes — so they are assigned on the rendered DOM. Slug rule matches
+   * the backend's citation URLs (AgentChatService.policyUrl); headings inside
+   * the body render one level deep (# → h3, ## → h4, ### → h5).
+   */
+  private annotateHeadings(): void {
+    document.querySelectorAll<HTMLElement>('.policy .body h2, .policy .body h3, .policy .body h4, .policy .body h5').forEach((el) => {
+      if (el.id) return;
+      const slug = (el.textContent ?? '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '-')
+        .replace(/[^a-z0-9-]/g, '');
+      if (slug) el.id = slug;
+    });
   }
 
   private scrollToFragment(attempt = 0): void {
     if (!this.fragment()) return;
     setTimeout(() => {
+      this.annotateHeadings();
       const el = document.getElementById(this.fragment());
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
