@@ -120,14 +120,9 @@ function sniffImage(file: Blob): Promise<boolean> {
             <div class="field">
               <label for="date">Date and time <span aria-hidden="true">*</span></label>
               <input id="date" name="date" type="datetime-local" [(ngModel)]="date" required
-                     [min]="minLocal()" [attr.aria-invalid]="dateInvalid()" aria-describedby="date-hint" />
-              <span id="date-hint" class="hint">Stored exactly as entered — no timezone conversion.</span>
-              @if (dateInvalid()) {
-                <span class="error-text" role="alert">
-                  @if (date && isPastLocal(date)) { The event date must be in the future. }
-                  @else { A date and time is required. }
-                </span>
-              }
+                     [attr.aria-invalid]="dateInvalid()" aria-describedby="date-hint" />
+              <span id="date-hint" class="hint">Stored exactly as entered — no timezone conversion. Past dates are allowed for historical events (they can't be booked).</span>
+              @if (dateInvalid()) { <span class="error-text" role="alert">A date and time is required.</span> }
             </div>
             <div class="field">
               <label for="description">Description</label>
@@ -341,21 +336,9 @@ export class AdminEventNewPage implements OnInit, OnDestroy {
   protected readonly previewDateLabel = () =>
     this.date ? formatEventDateShort(this.previewDate()) : 'Pick a date & time';
 
-  /** Local-timezone lower bound for the datetime-local picker (current minute). */
-  protected minLocal(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
-
-  protected isPastLocal(local: string): boolean {
-    if (!local) return false;
-    return new Date(local).getTime() < Date.now();
-  }
-
   private valid(): boolean {
     this.titleInvalid.set(!this.title.trim() || this.title.trim().length > 200);
-    this.dateInvalid.set(!this.date || this.isPastLocal(this.date));
+    this.dateInvalid.set(!this.date);
     return !this.titleInvalid() && !this.dateInvalid();
   }
 
