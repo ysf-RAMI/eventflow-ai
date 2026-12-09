@@ -40,13 +40,31 @@ public class BookingController {
     }
 
 
-    @PostMapping("/create")
+    /**
+     * Step 1 of checkout: validates the event, takes a REAL seat hold and
+     * returns the HELD booking with held seats, server prices and hold expiry.
+     */
+    @PostMapping("/reserve")
     @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
-    public Booking createBooking(
+    public Booking reserveBooking(
             @AuthenticationPrincipal Jwt jwt,
             @RequestBody CreateBookingRequest request) {
-        return bookingService.createBooking(customerId(jwt), request);
+        return bookingService.reserveBooking(customerId(jwt), request);
+    }
+
+    /**
+     * Step 2 of checkout: starts the demo payment for a HELD booking. Returns
+     * immediately with the booking in PROCESSING; the client polls
+     * GET /{bookingId} until the status leaves PROCESSING.
+     */
+    @PostMapping("/{bookingId}/payment")
+    @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Booking startPayment(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID bookingId) {
+        return bookingService.startPayment(bookingId, customerId(jwt));
     }
 
     @ExceptionHandler(BookingNotFoundException.class)
@@ -71,6 +89,13 @@ public class BookingController {
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public String badRequest(IllegalArgumentException exception) {
+        return exception.getMessage();
+    }
+
+    /** Conflicting state: duplicate payment, cancel during payment. */
+    @ExceptionHandler(IllegalStateException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public String conflict(IllegalStateException exception) {
         return exception.getMessage();
     }
 

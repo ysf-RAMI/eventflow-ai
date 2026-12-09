@@ -15,8 +15,10 @@ import com.example.bookingservice.feign.PaymentServiceRestClient;
 import com.example.bookingservice.repository.BookingItemRepository;
 import com.example.bookingservice.repository.BookingRepository;
 import feign.FeignException;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -26,7 +28,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
 
+/**
+ * Two-step checkout.
+ *
+ * Step 1 — reserveBooking: validates the event (never bookable once it has
+ * taken place), takes a REAL inventory hold (seats become HELD for other
+ * customers), prices everything from inventory's authoritative hold response
+ * and returns the HELD booking with holdId, held seats and hold expiry.
+ *
+ * Step 2 — startPayment: flips the booking to PROCESSING exactly once
+ * (optimistic status guard), then runs the simulated payment on a background
+ * executor — the HTTP request returns immediately and the client polls the
+ * booking until CONFIRMED / FAILED / EXPIRED. On success the hold is
+ * confirmed (seats SOLD) and persisted with all seat details; on failure or
+ * hold expiry the hold is released and the seats become available again.
+ */
 @Service
 public class BookingService {
 
@@ -35,24 +53,36 @@ public class BookingService {
     private final PaymentServiceRestClient paymentServiceRestClient;
     private final BookingItemRepository bookingItemRepository;
     private final CatalogServiceRestClient catalogServiceRestClient;
+    private final ExecutorService paymentExecutor;
+    private final TransactionTemplate transactionTemplate;
 
     public BookingService(
             BookingRepository bookingRepository,
             InventoryServiceRestClient inventoryServiceRestClient,
             PaymentServiceRestClient paymentServiceRestClient,
             BookingItemRepository bookingItemRepository,
-            CatalogServiceRestClient catalogServiceRestClient
+            CatalogServiceRestClient catalogServiceRestClient,
+            ExecutorService paymentExecutor,
+            TransactionTemplate transactionTemplate
     ) {
         this.bookingRepository = bookingRepository;
         this.paymentServiceRestClient = paymentServiceRestClient;
         this.bookingItemRepository = bookingItemRepository;
         this.inventoryServiceRestClient = inventoryServiceRestClient;
         this.catalogServiceRestClient = catalogServiceRestClient;
+        this.paymentExecutor = paymentExecutor;
+        this.transactionTemplate = transactionTemplate;
     }
-    
 
+    @PreDestroy
+    void shutdownExecutor() {
+        paymentExecutor.shutdownNow();
+    }
+
+
+    /** Step 1: take a real hold and price it. Returns the HELD booking. */
     @Transactional
-    public Booking createBooking(UUID customerId, CreateBookingRequest request) {
+    public Booking reserveBooking(UUID customerId, CreateBookingRequest request) {
         if (request == null) {
             throw new IllegalArgumentException("booking request is required");
         }
@@ -65,14 +95,9 @@ public class BookingService {
 
         // Booking rules need the event itself: an event that has already taken
         // place must never be bookable, whatever the seat inventory says.
-        CatalogServiceRestClient.CatalogEvent event;
-        try {
-            event = catalogServiceRestClient.getEvent(request.eventId());
-        } catch (FeignException.NotFound exception) {
-            throw new IllegalArgumentException("Event not found: " + request.eventId());
-        }
+        CatalogServiceRestClient.CatalogEvent event = loadEvent(request.eventId());
         if (event.date() == null || event.date().isBefore(LocalDateTime.now())) {
-            throw new IllegalArgumentException("This event has already taken place");
+            throw new IllegalArgumentException("This event has ended — bookings are closed");
         }
 
         Booking booking = new Booking();
@@ -157,40 +182,128 @@ public class BookingService {
         pendingBooking.setTotalCents(totalCents);
         bookingRepository.save(pendingBooking);
 
-        boolean holdActive = true;
-        try {
-            Booking heldBooking = pendingBooking;
-            for (BookingItem item : bookingItems) {
-                item.setBookingId(heldBooking.getId());
-                bookingItemRepository.save(item);
-            }
-            PaymentServiceRestClient.SimulatePaymentRequest paymentRequest =
-                    new PaymentServiceRestClient.SimulatePaymentRequest(
-                            heldBooking.getId(),
-                            heldBooking.getTotalCents()
-                    );
-            PaymentServiceRestClient.PaymentResponse payment =
-                    paymentServiceRestClient.simulate(paymentRequest);
-            if (payment.status() != PaymentServiceRestClient.PaymentStatus.SUCCEEDED) {
-                inventoryServiceRestClient.releaseHold(heldBooking.getId());
-                holdActive = false;
-                heldBooking.setStatus(BookingStatus.FAILED);
-                return withSeats(bookingRepository.save(heldBooking));
-            }
-
-            inventoryServiceRestClient.confirmHold(heldBooking.getId());
-            holdActive = false;
-            heldBooking.setStatus(BookingStatus.CONFIRMED);
-            return withSeats(bookingRepository.save(heldBooking));
-        } catch (RuntimeException exception) {
-            if (holdActive) {
-                inventoryServiceRestClient.releaseHold(pendingBooking.getId());
-            }
-            // G-06: never leave the booking stranded in HELD when the chain aborts.
-            pendingBooking.setStatus(BookingStatus.FAILED);
-            bookingRepository.save(pendingBooking);
-            throw exception;
+        for (BookingItem item : bookingItems) {
+            item.setBookingId(pendingBooking.getId());
+            bookingItemRepository.save(item);
         }
+        return withSeats(pendingBooking);
+    }
+
+    /**
+     * Step 2: start the demo payment for a HELD booking. Idempotent by status:
+     * only a HELD booking with a live hold can enter PROCESSING, exactly once.
+     * The payment itself runs on a background executor; the client polls
+     * {@link #getBookingById} until the status leaves PROCESSING.
+     */
+    public Booking startPayment(UUID bookingId, UUID customerId) {
+        Booking booking = ownedBooking(bookingId, customerId);
+
+        if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            throw new IllegalStateException("This booking is already confirmed");
+        }
+        if (booking.getStatus() == BookingStatus.PROCESSING) {
+            throw new IllegalStateException("Payment is already being processed");
+        }
+        if (booking.getStatus() != BookingStatus.HELD) {
+            throw new SeatUnavailableException("This booking can no longer be paid — the seat hold has expired");
+        }
+
+        // The hold may have been swept while the customer was reviewing checkout.
+        if (booking.getHoldExpiresAt() != null && !booking.getHoldExpiresAt().isAfter(Instant.now())) {
+            releaseQuietly(booking);
+            booking.setStatus(BookingStatus.EXPIRED);
+            bookingRepository.save(booking);
+            throw new SeatUnavailableException("Your seat hold has expired — the seats have been released");
+        }
+
+        // An event that has taken place between reserve and pay is never confirmable.
+        CatalogServiceRestClient.CatalogEvent event = loadEvent(booking.getEventId());
+        if (event.date() == null || event.date().isBefore(LocalDateTime.now())) {
+            releaseQuietly(booking);
+            booking.setStatus(BookingStatus.EXPIRED);
+            bookingRepository.save(booking);
+            throw new IllegalArgumentException("This event has ended — bookings are closed");
+        }
+
+        // Optimistic HELD → PROCESSING transition guards against double confirmation.
+        // Runs in its own committed transaction so the background task (submitted
+        // right after) always observes the PROCESSING status.
+        Integer updated = transactionTemplate.execute(status -> bookingRepository.markProcessing(booking.getId()));
+        if (updated == null || updated == 0) {
+            throw new IllegalStateException("Payment is already being processed");
+        }
+        booking.setStatus(BookingStatus.PROCESSING);
+
+        UUID scheduledId = booking.getId();
+        paymentExecutor.submit(() -> completePayment(scheduledId));
+        return withSeats(booking);
+    }
+
+    /** Background completion: simulate (≈20s), then confirm the hold or release it. */
+    private void completePayment(UUID bookingId) {
+        Booking booking = bookingRepository.findById(bookingId).orElse(null);
+        if (booking == null || booking.getStatus() != BookingStatus.PROCESSING) {
+            return;
+        }
+        try {
+            PaymentServiceRestClient.PaymentResponse payment = paymentServiceRestClient.simulate(
+                    new PaymentServiceRestClient.SimulatePaymentRequest(booking.getId(), booking.getTotalCents()));
+            if (payment.status() != PaymentServiceRestClient.PaymentStatus.SUCCEEDED) {
+                releaseQuietly(booking);
+                booking.setStatus(BookingStatus.FAILED);
+                bookingRepository.save(booking);
+                return;
+            }
+            try {
+                inventoryServiceRestClient.confirmHold(booking.getId());
+                booking.setStatus(BookingStatus.CONFIRMED);
+                bookingRepository.save(booking);
+            } catch (RuntimeException expired) {
+                // The hold was swept (or released) while payment was running —
+                // the seats are back on sale and the booking can never confirm.
+                booking.setStatus(BookingStatus.EXPIRED);
+                bookingRepository.save(booking);
+            }
+        } catch (RuntimeException failure) {
+            Booking reloaded = bookingRepository.findById(bookingId).orElse(null);
+            if (reloaded != null && reloaded.getStatus() == BookingStatus.PROCESSING) {
+                releaseQuietly(reloaded);
+                reloaded.setStatus(BookingStatus.FAILED);
+                bookingRepository.save(reloaded);
+            }
+        }
+    }
+
+    private CatalogServiceRestClient.CatalogEvent loadEvent(UUID eventId) {
+        try {
+            return catalogServiceRestClient.getEvent(eventId);
+        } catch (FeignException.NotFound exception) {
+            throw new IllegalArgumentException("Event not found: " + eventId);
+        }
+    }
+
+    /** Release the inventory hold, tolerating an already-released or unknown hold. */
+    private void releaseQuietly(Booking booking) {
+        if (booking.getInventoryHoldId() == null) {
+            return;
+        }
+        try {
+            inventoryServiceRestClient.releaseHold(booking.getId());
+        } catch (RuntimeException ignored) {
+            // The sweeper may already have expired and released this hold.
+        }
+    }
+
+    private Booking ownedBooking(UUID bookingId, UUID customerId) {
+        if (bookingId == null) {
+            throw new IllegalArgumentException("booking ID is required");
+        }
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException("Booking not found: " + bookingId));
+        if (customerId == null || !customerId.equals(booking.getCustomerId())) {
+            throw new BookingNotFoundException("Booking not found: " + bookingId);
+        }
+        return booking;
     }
 
     public Booking getBookingById(UUID bookingId) {
@@ -209,7 +322,7 @@ public class BookingService {
         if (customerId == null || !customerId.equals(booking.getCustomerId())) {
             throw new BookingNotFoundException("Booking not found: " + bookingId);
         }
-        return booking;
+        return withSeats(booking);
     }
 
     public List<Booking> getBookingsByCustomerId(UUID customerId) {
@@ -247,16 +360,16 @@ public class BookingService {
         if (bookingId == null) {
             throw new IllegalArgumentException("booking ID is required");
         }
-        Optional<Booking> result = bookingRepository.findById(bookingId);
-        if (result.isEmpty()) {
-            throw new BookingNotFoundException("Booking not found: " + bookingId);
-        }
-        Booking booking = result.get();
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException("Booking not found: " + bookingId));
         if (customerId != null && !customerId.equals(booking.getCustomerId())) {
             throw new BookingNotFoundException("Booking not found: " + bookingId);
         }
         if (booking.getStatus() == BookingStatus.CANCELLED) {
             return;
+        }
+        if (booking.getStatus() == BookingStatus.PROCESSING) {
+            throw new IllegalStateException("Payment is in progress — wait for it to finish before cancelling");
         }
         if (booking.getStatus() == BookingStatus.CONFIRMED) {
             PaymentServiceRestClient.PaymentResponse payment = paymentServiceRestClient.refund(booking.getId());
@@ -264,8 +377,9 @@ public class BookingService {
                 throw new IllegalStateException("Payment service did not confirm the refund");
             }
             inventoryServiceRestClient.refundConfirmedHold(booking.getId());
-        } else if (booking.getStatus() == BookingStatus.HELD && booking.getInventoryHoldId() != null) {
-            inventoryServiceRestClient.releaseHold(booking.getId());
+        } else {
+            // HELD, EXPIRED or FAILED: make sure any surviving hold is released.
+            releaseQuietly(booking);
         }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);

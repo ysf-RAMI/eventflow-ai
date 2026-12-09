@@ -6,7 +6,6 @@ import com.example.bookingservice.dto.BookingItemRequest;
 import com.example.bookingservice.dto.CreateBookingRequest;
 import com.example.bookingservice.feign.CatalogServiceRestClient;
 import com.example.bookingservice.feign.InventoryServiceRestClient;
-import com.example.bookingservice.feign.PaymentServiceRestClient;
 import com.example.bookingservice.repository.BookingItemRepository;
 import com.example.bookingservice.repository.BookingRepository;
 import feign.FeignException;
@@ -18,8 +17,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,19 +31,41 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Booking creation rules that need the catalogue: a booking can only be made
- * for a real, upcoming event — and the seats a customer books are recorded
- * with the labels inventory gave them.
+ * Reserve rules that need the catalogue: a booking can only be reserved for a
+ * real, upcoming event — and the seats a customer reserves are recorded with
+ * the labels and prices inventory gave them.
  */
 class BookingCreationRulesTest {
 
     private final BookingRepository bookingRepository = mock(BookingRepository.class);
     private final InventoryServiceRestClient inventoryClient = mock(InventoryServiceRestClient.class);
-    private final PaymentServiceRestClient paymentClient = mock(PaymentServiceRestClient.class);
+    private final com.example.bookingservice.feign.PaymentServiceRestClient paymentClient =
+            mock(com.example.bookingservice.feign.PaymentServiceRestClient.class);
     private final BookingItemRepository itemRepository = mock(BookingItemRepository.class);
     private final CatalogServiceRestClient catalogClient = mock(CatalogServiceRestClient.class);
+    private final ExecutorService directExecutor = Executors.newSingleThreadExecutor();
+
+    /** Stub-backed template: runs the callback, no real transaction (unused on reserve paths). */
+    private final org.springframework.transaction.support.TransactionTemplate transactionTemplate =
+            new org.springframework.transaction.support.TransactionTemplate(stubTransactionManager());
+
     private final BookingService service = new BookingService(
-            bookingRepository, inventoryClient, paymentClient, itemRepository, catalogClient);
+            bookingRepository, inventoryClient, paymentClient, itemRepository, catalogClient,
+            directExecutor, transactionTemplate);
+
+    private static org.springframework.transaction.PlatformTransactionManager stubTransactionManager() {
+        return new org.springframework.transaction.PlatformTransactionManager() {
+            @Override
+            public org.springframework.transaction.TransactionStatus getTransaction(
+                    org.springframework.transaction.TransactionDefinition definition) {
+                return new org.springframework.transaction.support.SimpleTransactionStatus();
+            }
+            @Override
+            public void commit(org.springframework.transaction.TransactionStatus status) { }
+            @Override
+            public void rollback(org.springframework.transaction.TransactionStatus status) { }
+        };
+    }
 
     private static FeignException notFound() {
         feign.Response response = feign.Response.builder()
@@ -54,33 +76,33 @@ class BookingCreationRulesTest {
     }
 
     @Test
-    void rejectsABookingForAnEventThatHasAlreadyTakenPlace() {
+    void rejectsAReservationForAnEventThatHasAlreadyEnded() {
         UUID eventId = UUID.randomUUID();
         when(catalogClient.getEvent(eventId)).thenReturn(new CatalogServiceRestClient.CatalogEvent(
                 eventId, "Old show", LocalDateTime.now().minusDays(1), "PUBLISHED"));
 
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> service.createBooking(
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> service.reserveBooking(
                 UUID.randomUUID(),
                 new CreateBookingRequest(eventId, List.of(new BookingItemRequest(UUID.randomUUID(), 2500L)))));
 
-        assertTrue(exception.getMessage().contains("already taken place"));
+        assertTrue(exception.getMessage().contains("has ended"));
         verify(bookingRepository, never()).save(any(Booking.class));
         verify(inventoryClient, never()).holdSeats(any());
     }
 
     @Test
-    void rejectsABookingForAnUnknownEvent() {
+    void rejectsAReservationForAnUnknownEvent() {
         UUID eventId = UUID.randomUUID();
         when(catalogClient.getEvent(eventId)).thenThrow(notFound());
 
-        assertThrows(IllegalArgumentException.class, () -> service.createBooking(
+        assertThrows(IllegalArgumentException.class, () -> service.reserveBooking(
                 UUID.randomUUID(),
                 new CreateBookingRequest(eventId, List.of(new BookingItemRequest(UUID.randomUUID(), 2500L)))));
         verify(inventoryClient, never()).holdSeats(any());
     }
 
     @Test
-    void recordsTheInventorySeatLabelsOnTheBookingItems() {
+    void recordsTheInventorySeatLabelsAndPricesOnTheReservation() {
         UUID eventId = UUID.randomUUID();
         UUID seatA = UUID.randomUUID();
         UUID seatB = UUID.randomUUID();
@@ -104,16 +126,15 @@ class BookingCreationRulesTest {
         when(itemRepository.findByBookingId(bookingId)).thenAnswer(inv -> new java.util.ArrayList<>(persisted));
         when(inventoryClient.holdSeats(any())).thenReturn(new InventoryServiceRestClient.HoldResponse(
                 bookingId, UUID.randomUUID(), Instant.now().plusSeconds(900),
-                List.of(new InventoryServiceRestClient.HeldSeat(seatA, "B1", 2500),
-                        new InventoryServiceRestClient.HeldSeat(seatB, "C1", 2500))));
-        when(paymentClient.simulate(any())).thenReturn(new PaymentServiceRestClient.PaymentResponse(
-                UUID.randomUUID(), bookingId, 5000, PaymentServiceRestClient.PaymentStatus.SUCCEEDED, Instant.now()));
+                List.of(new InventoryServiceRestClient.HeldSeat(seatA, "B1", 15000),
+                        new InventoryServiceRestClient.HeldSeat(seatB, "C1", 20000))));
 
-        Booking result = service.createBooking(UUID.randomUUID(),
+        Booking result = service.reserveBooking(UUID.randomUUID(),
                 new CreateBookingRequest(eventId, List.of(
-                        new BookingItemRequest(seatA, 2500L), new BookingItemRequest(seatB, 2500L))));
+                        new BookingItemRequest(seatA, 15000L), new BookingItemRequest(seatB, 20000L))));
 
-        assertEquals("CONFIRMED", result.getStatus().name());
+        assertEquals("HELD", result.getStatus().name());
+        assertEquals(35000L, result.getTotalCents());
         // Labels were persisted on the items...
         assertEquals("B1", persisted.get(0).getSeatLabel());
         assertEquals("C1", persisted.get(1).getSeatLabel());
