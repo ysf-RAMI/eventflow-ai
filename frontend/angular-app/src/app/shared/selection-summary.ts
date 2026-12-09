@@ -41,7 +41,7 @@ import { formatMoney } from '../core/format';
         [disabled]="seats().length === 0 || submitting() || readonly()"
         (click)="reserve.emit()"
       >
-        {{ submitting() ? 'Reserving…' : 'Reserve seats' }}
+        {{ submitting() ? 'Reserving…' : 'Review booking' }}
       </button>
       @if (readonly()) {
         @if (signInNeeded()) {
