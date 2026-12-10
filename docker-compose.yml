@@ -3,7 +3,9 @@ x-app-healthcheck: &app-healthcheck
   interval: 10s
   timeout: 5s
   retries: 20
-  start_period: 60s
+  # JVM services on modest machines can take ~3 min to boot; give them room
+  # so a cold `compose up` does not fail the dependency chain prematurely.
+  start_period: 180s
 
 x-app-environment: &app-environment
   CONFIG_SERVER_URL: http://config-server:8888
